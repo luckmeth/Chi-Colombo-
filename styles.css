@@ -5,20 +5,20 @@
    ========================================================= */
 
 :root {
-  /* brand — brown replaces black throughout */
-  --brown:      #8A5626;   /* logo ground / primary */
-  --brown-deep: #4A2E14;   /* footer, headings */
-  --brown-dark: #2E1C0C;   /* deepest */
-  --cream:      #F0E4D0;   /* logo cream */
-  --sand:       #E8DCC6;
-  --paper:      #FBF7F0;   /* page ground — warm, not white */
-  --palm:       #5C6B4A;   /* foliage accent */
-  --spice:      #B4703A;
+  /* brand — sampled from the Chic Colombo mark */
+  --brown:      #8F220C;   /* logo burgundy / primary */
+  --brown-deep: #6F000D;   /* footer, headings */
+  --brown-dark: #3A0B09;   /* deepest */
+  --cream:      #FFFBF7;   /* ivory from the logo background */
+  --sand:       #EBD9D2;
+  --paper:      #FFFBF7;   /* page ground — warm ivory */
+  --palm:       #EA7D08;   /* logo orange */
+  --spice:      #EA7D08;   /* leopard orange */
 
-  --ink:   #3E2A18;
-  --muted: #7A6350;
-  --line:  #E2D5C0;
-  --white: #fff;
+  --ink:   #3A1711;
+  --muted: #87665E;
+  --line:  #E9DDD6;
+  --white: #FFFBF7;
 
   --container: 1265px;
   --gutter: 20px;
@@ -32,7 +32,7 @@
   --ease-out: cubic-bezier(.16, 1, .3, 1);
 
   /* tiled palm print, echoing the logo's background pattern */
-  --palm-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110' viewBox='0 0 110 110'%3E%3Cg fill='none' stroke='%23F0E4D0' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M55 96c-2-22-3-38-1-52'/%3E%3Cpath d='M54 44C40 32 26 30 16 36'/%3E%3Cpath d='M54 44c14-12 30-14 40-8'/%3E%3Cpath d='M54 44C46 28 34 18 22 16'/%3E%3Cpath d='M54 44c8-16 20-26 32-28'/%3E%3Cpath d='M54 44c0-14 1-24 1-32'/%3E%3C/g%3E%3C/svg%3E");
+  --palm-tile: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='110' height='110' viewBox='0 0 110 110'%3E%3Cg fill='none' stroke='%23FFFBF7' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M55 96c-2-22-3-38-1-52'/%3E%3Cpath d='M54 44C40 32 26 30 16 36'/%3E%3Cpath d='M54 44c14-12 30-14 40-8'/%3E%3Cpath d='M54 44C46 28 34 18 22 16'/%3E%3Cpath d='M54 44c8-16 20-26 32-28'/%3E%3Cpath d='M54 44c0-14 1-24 1-32'/%3E%3C/g%3E%3C/svg%3E");
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -69,7 +69,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   display: block;
   position: absolute;
   inset: 0;
-  background-color: #cfc3ad;
+  background-color: var(--cream);
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center;
@@ -80,32 +80,32 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   object-fit: cover;
 }
 
-.ph--denim { background-image: linear-gradient(105deg, #3d4a3a, #6d7f5c 50%, #2a3327); }
-.ph--shoes { background-image: linear-gradient(100deg, #2E1C0C, #6b4522 55%, #24150a); }
+.ph--denim { background-image: linear-gradient(105deg, #6F000D, #8F220C 50%, #3A0B09); }
+.ph--shoes { background-image: linear-gradient(100deg, #3A0B09, #8F220C 55%, #6F000D); }
 
-.ph--c1 { background-image: linear-gradient(160deg, #c2a689, #6f5a3f); }
-.ph--c2 { background-image: linear-gradient(160deg, #4a3a28, #241811); }
-.ph--c3 { background-image: linear-gradient(160deg, #e0d3ba, #a8977c); }
-.ph--c4 { background-image: linear-gradient(160deg, #97a08a, #545f45); }
-.ph--c5 { background-image: linear-gradient(160deg, #b4703a, #6b3d1c); }
+.ph--c1 { background-image: linear-gradient(160deg, #FFFBF7, #EBD9D2); }
+.ph--c2 { background-image: linear-gradient(160deg, #8F220C, #3A0B09); }
+.ph--c3 { background-image: linear-gradient(160deg, #FFFBF7, #EBD9D2); }
+.ph--c4 { background-image: linear-gradient(160deg, #EA7D08, #8F220C); }
+.ph--c5 { background-image: linear-gradient(160deg, #EA7D08, #8F220C); }
 
-.ph--m1 { background-image: linear-gradient(160deg, #b3a68f, #6b5c46); }
-.ph--m2 { background-image: linear-gradient(160deg, #55442f, #251a10); }
-.ph--m3 { background-image: linear-gradient(160deg, #8a5626, #4a2e14); }
-.ph--m4 { background-image: linear-gradient(160deg, #d5c8ae, #8d7f66); }
-.ph--m5 { background-image: linear-gradient(160deg, #5c6b4a, #2c3626); }
+.ph--m1 { background-image: linear-gradient(160deg, #FFFBF7, #EBD9D2); }
+.ph--m2 { background-image: linear-gradient(160deg, #8F220C, #3A0B09); }
+.ph--m3 { background-image: linear-gradient(160deg, #8F220C, #6F000D); }
+.ph--m4 { background-image: linear-gradient(160deg, #FFFBF7, #EBD9D2); }
+.ph--m5 { background-image: linear-gradient(160deg, #EA7D08, #8F220C); }
 
-.ph--a1 { background-image: linear-gradient(160deg, #3a2c1c, #1a1109); }
-.ph--a2 { background-image: linear-gradient(160deg, #b4703a, #63341a); }
-.ph--a3 { background-image: linear-gradient(160deg, #ddd0b6, #94856b); }
-.ph--a4 { background-image: linear-gradient(160deg, #6a7358, #333b2a); }
+.ph--a1 { background-image: linear-gradient(160deg, #6F000D, #3A0B09); }
+.ph--a2 { background-image: linear-gradient(160deg, #EA7D08, #8F220C); }
+.ph--a3 { background-image: linear-gradient(160deg, #FFFBF7, #EBD9D2); }
+.ph--a4 { background-image: linear-gradient(160deg, #8F220C, #3A0B09); }
 
-.ph--b1 { background-image: linear-gradient(150deg, #9a8468, #4a3826); }
-.ph--b2 { background-image: linear-gradient(150deg, #4a3a28, #1d140c); }
-.ph--b3 { background-image: linear-gradient(150deg, #8a5626, #3d2410); }
+.ph--b1 { background-image: linear-gradient(150deg, #EA7D08, #8F220C); }
+.ph--b2 { background-image: linear-gradient(150deg, #8F220C, #3A0B09); }
+.ph--b3 { background-image: linear-gradient(150deg, #8F220C, #6F000D); }
 
-.ph--p1 { background-image: linear-gradient(150deg, #4a3a28, #1d140c); }
-.ph--p2 { background-image: linear-gradient(150deg, #8a5626, #3d2410); }
+.ph--p1 { background-image: linear-gradient(150deg, #8F220C, #3A0B09); }
+.ph--p2 { background-image: linear-gradient(150deg, #EA7D08, #8F220C); }
 
 /* ---------------------------------------------------------
    Announcement marquee
@@ -185,19 +185,15 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
    SVG stand-in did, or the wordmark stops being readable. 56px inside an
    80px bar leaves it room without crowding the nav. */
 .logo__img {
-  height: 64px;
+  height: 58px;
   width: auto;
   display: block;
   transition: filter .35s var(--ease);
 }
 
-/* It is drawn in cream, for dark ground. Over the hero that is right; once
-   the header turns solid the ground becomes paper, and cream on cream is
-   invisible. Darkening carries it to the brown end of the same palette
-   rather than swapping in a second file. */
-.header.is-solid .logo__img { filter: brightness(.42) saturate(1.5); }
+.header.is-solid .logo__img { filter: none; }
 
-.footer__logo-img { width: min(260px, 58vw); height: auto; display: block; }
+.footer__logo-img { width: min(320px, 70vw); height: auto; display: block; }
 
 .logo__type { display: block; }
 .logo__type svg { width: 116px; height: auto; display: block; fill: currentColor; }
@@ -353,7 +349,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   content: "";
   position: absolute; top: 0; left: -120%;
   width: 60%; height: 100%;
-  background: linear-gradient(100deg, transparent, rgba(240, 228, 208, .35), transparent);
+  background: linear-gradient(100deg, transparent, rgba(255, 251, 247, .35), transparent);
   transition: left .55s var(--ease-out);
 }
 
@@ -493,7 +489,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   width: 34px;
   height: 3px;
   border-radius: 2px;
-  background: rgba(240, 228, 208, .35);
+  background: rgba(255, 251, 247, .35);
   overflow: hidden;
 }
 
@@ -585,7 +581,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   z-index: 3;
   width: 22px; height: 34px;
   margin-left: -11px;
-  border: 1.5px solid rgba(240, 228, 208, .6);
+  border: 1.5px solid rgba(255, 251, 247, .6);
   border-radius: 12px;
 }
 
@@ -904,29 +900,6 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 .island__places a:hover { opacity: 1; }
 .island__places a:hover::after { transform: scaleX(1); }
 
-/* leopard pads along the band as it scrolls into view */
-.island__leopard {
-  position: relative;
-  width: 74px; height: 44px;
-  margin: 30px auto 0;
-  color: var(--cream);
-}
-
-.island__leopard svg { width: 100%; height: 100%; display: block; }
-.island__leopard svg * { fill: currentColor; }
-
-.island.is-in .island__leopard { animation: pad 2.6s var(--ease-out) both; }
-
-@keyframes pad {
-  0%   { transform: translateX(-120px); opacity: 0; }
-  20%  { opacity: 1; }
-  100% { transform: translateX(120px); opacity: 1; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .island.is-in .island__leopard { animation: none; }
-}
-
 /* ---------------------------------------------------------
    Footer
    --------------------------------------------------------- */
@@ -942,27 +915,57 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 
 .footer > * { position: relative; }
 
-.footer__logo { padding: 48px 20px 8px; display: flex; justify-content: center; }
+.footer__logo {
+  position: relative;
+  min-height: 490px;
+  padding: 24px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  isolation: isolate;
+}
+
+.footer__logo::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  width: min(320px, 84vw);
+  height: 460px;
+  border-radius: 48% 48% 16% 16%;
+  background: var(--cream);
+  box-shadow: 0 16px 42px rgba(35, 5, 7, .2);
+}
+
+.footer__logo-img {
+  position: relative;
+  z-index: 1;
+  width: min(270px, 72vw);
+  height: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(58, 11, 9, .1));
+}
+
 .footer__logo svg { width: min(320px, 62vw); height: auto; display: block; }
 
 .footer__main { display: grid; grid-template-columns: 1fr 2fr; gap: 63px; padding: 40px 0; }
 
 .footer__newsletter h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
-.footer__newsletter p { margin: 0 0 18px; font-size: 14px; color: rgba(240, 228, 208, .68); }
+.footer__newsletter p { margin: 0 0 18px; font-size: 14px; color: rgba(255, 251, 247, .68); }
 
 .signup { display: flex; }
 
 .signup input {
   flex: 1; min-width: 0;
   padding: 13px 14px;
-  border: 1px solid rgba(240, 228, 208, .32);
+  border: 1px solid rgba(255, 251, 247, .32);
   border-right: 0;
   background: transparent;
   color: var(--cream);
   font-family: inherit; font-size: 14px;
 }
 
-.signup input::placeholder { color: rgba(240, 228, 208, .45); }
+.signup input::placeholder { color: rgba(255, 251, 247, .45); }
 .signup input:focus { outline: none; border-color: var(--cream); }
 
 .signup button {
@@ -974,26 +977,26 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 
 .signup button:hover { background: var(--white); }
 
-.signup__msg { min-height: 18px; margin: 10px 0 0; font-size: 12.5px; color: #a8cf9a; }
-.signup__msg.is-error { color: #f0a58f; }
+.signup__msg { min-height: 18px; margin: 10px 0 0; font-size: 12.5px; color: var(--spice); }
+.signup__msg.is-error { color: var(--cream); }
 
 .footer__menus { display: flex; gap: 64px; }
 
 .footer__column h4 { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; margin-bottom: 14px; }
 
-.footer__column a { display: block; padding: 5px 0; font-size: 13.5px; color: rgba(240, 228, 208, .68); transition: color .18s var(--ease), transform .18s var(--ease); }
+.footer__column a { display: block; padding: 5px 0; font-size: 13.5px; color: rgba(255, 251, 247, .68); transition: color .18s var(--ease), transform .18s var(--ease); }
 .footer__column a:hover { color: var(--cream); transform: translateX(3px); }
 
 .footer__bottom {
   display: flex; align-items: center; justify-content: space-between;
   gap: 16px; flex-wrap: wrap;
   padding: 22px 0 26px;
-  border-top: 1px solid rgba(240, 228, 208, .18);
-  font-size: 12px; color: rgba(240, 228, 208, .6);
+  border-top: 1px solid rgba(255, 251, 247, .18);
+  font-size: 12px; color: rgba(255, 251, 247, .6);
 }
 
 .footer__bottom p { margin: 0; }
-.footer__bottom p:first-child { font-weight: 700; letter-spacing: 1.4px; color: rgba(240, 228, 208, .85); }
+.footer__bottom p:first-child { font-weight: 700; letter-spacing: 1.4px; color: rgba(255, 251, 247, .85); }
 
 /* ---------------------------------------------------------
    Cart drawer
@@ -1113,7 +1116,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   .footer__menus { gap: 28px 40px; }
   .footer__bottom { justify-content: center; text-align: center; padding: 20px 0 24px; }
   .signup { flex-direction: column; gap: 8px; }
-  .signup input { border-right: 1px solid rgba(240, 228, 208, .32); }
+  .signup input { border-right: 1px solid rgba(255, 251, 247, .32); }
 }
 
 /* =========================================================
@@ -1245,7 +1248,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 }
 
 .toast.is-on { opacity: 1; transform: translate(-50%, 0); }
-.toast.is-bad { background: #A63D2F; }
+.toast.is-bad { background: #6F000D; }
 
 @media (max-width: 900px) {
   .pdp { grid-template-columns: 1fr; gap: 28px; }
@@ -1290,7 +1293,7 @@ textarea.input { resize: vertical; }
 .paymethod.is-off { opacity: .55; cursor: not-allowed; }
 
 .checkout__warn { font-size: 13px; color: var(--spice); border: 1px dashed var(--line); padding: 14px 16px; margin: 0; }
-.checkout__msg { color: #A63D2F; font-size: 13px; margin: 14px 0 0; min-height: 18px; }
+.checkout__msg { color: #6F000D; font-size: 13px; margin: 14px 0 0; min-height: 18px; }
 .checkout__fine { font-size: 11.5px; color: var(--muted); margin-top: 14px; text-align: center; }
 .checkout__fine a { text-decoration: underline; text-underline-offset: 3px; }
 

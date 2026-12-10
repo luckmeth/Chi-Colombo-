@@ -45,21 +45,24 @@ window.Chic.ready = (async function layout() {
      exists it replaces them everywhere. */
 
   (function useRealLogo() {
-    const img = new Image();
+    const mark = $('.logo__img');
+    const footer = $('.footer__logo-img');
 
-    img.onload = () => {
-      /* src is assigned only now, so a missing file never 404s in the console */
-      $$('.logo__img, .footer__logo-img').forEach((el) => { el.src = img.src; el.hidden = false; });
-      $$('.logo__mark, .logo__type, .footer__logo > svg').forEach((el) => el.remove());
-      document.documentElement.classList.add('has-logo');
-    };
+    function loadLogo(el, src) {
+      if (!el) return;
+      const img = new Image();
+      img.onload = () => {
+        el.src = src;
+        el.hidden = false;
+        el.parentElement?.querySelectorAll('svg, .logo__mark, .logo__type').forEach((node) => node.remove());
+        document.documentElement.classList.add('has-logo');
+      };
+      img.onerror = () => el.remove();
+      img.src = src;
+    }
 
-    img.onerror = () => {
-      /* keep the SVG stand-in; drop the empty <img> so no broken icon shows */
-      $$('.logo__img, .footer__logo-img').forEach((el) => el.remove());
-    };
-
-    img.src = '/assets/logo.png';
+    loadLogo(mark, '/assets/logo-mark.png');
+    loadLogo(footer, '/assets/logo.png');
   })();
 
   /* ---------- announcement marquee ---------- */

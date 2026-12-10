@@ -35,10 +35,10 @@ window.Chic = (function () {
      Warm tones from the brand palette, used until a product has photography. */
 
   const TONES = [
-    ['#e0d3ba', '#b09b7d'], ['#4a3a28', '#241811'], ['#c2a689', '#6f5a3f'],
-    ['#d9c9ae', '#a8875f'], ['#b4703a', '#6b3d1c'], ['#55442f', '#251a10'],
-    ['#f0e4d0', '#cbb99c'], ['#2e1c0c', '#120a04'], ['#97a08a', '#545f45'],
-    ['#cdb99e', '#8a6f4e'], ['#5c6b4a', '#2c3626'], ['#e8dcc6', '#b3a184']
+    ['#FFFBF7', '#EBD9D2'], ['#8F220C', '#3A0B09'], ['#EA7D08', '#8F220C'],
+    ['#FFFBF7', '#EBD9D2'], ['#6F000D', '#3A0B09'], ['#EA7D08', '#6F000D'],
+    ['#FFFBF7', '#EBD9D2'], ['#8F220C', '#3A0B09'], ['#FFFBF7', '#EA7D08'],
+    ['#6F000D', '#8F220C'], ['#EA7D08', '#8F220C'], ['#FFFBF7', '#EBD9D2']
   ];
 
   const tone = (i, offset = 0) => {

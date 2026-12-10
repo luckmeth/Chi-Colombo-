@@ -193,8 +193,6 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 
 .header.is-solid .logo__img { filter: none; }
 
-.footer__logo-img { width: min(320px, 70vw); height: auto; display: block; }
-
 .logo__type { display: block; }
 .logo__type svg { width: 116px; height: auto; display: block; fill: currentColor; }
 .logo__type text { font-family: var(--font-brand); font-weight: 800; }
@@ -910,7 +908,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   position: absolute; inset: 0;
   background-image: var(--palm-tile);
   background-size: 110px 110px;
-  opacity: .07;
+  opacity: .04;
 }
 
 .footer > * { position: relative; }

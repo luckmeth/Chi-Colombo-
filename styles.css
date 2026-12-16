@@ -1345,3 +1345,22 @@ textarea.input { resize: vertical; }
   .checkout__summary { position: static; }
   .fields, .track__form .fields { grid-template-columns: 1fr; }
 }
+
+.pdp__info { min-width: 0; }
+.pdp__desc, .product-notes p { white-space: pre-line; overflow-wrap: anywhere; }
+.product-notes { margin-top: 24px; font-size: 14px; line-height: 1.6; border-bottom: 1px solid var(--line); }
+.product-notes details { border-top: 1px solid var(--line); }
+.product-notes details[open] { padding-bottom: 16px; }
+.product-notes summary { cursor: pointer; display: flex; gap: 10px; align-items: center; padding: 16px 0; color: var(--brown-deep); font-weight: 600; }
+.product-notes summary::after { content: '+'; font-size: 18px; margin-left: auto; }
+.product-notes details[open] summary::after { content: '−'; }
+.product-notes a { color: var(--brown); text-decoration: underline; }
+.product-notes img { width: 100%; }
+.chart-scroll, #reviews { overflow: auto; max-height: 24rem; }
+.chart-scroll table { width: 100%; border-collapse: collapse; text-align: left; }
+.chart-scroll th { background: var(--paper); }
+.chart-scroll th, .chart-scroll td { padding: 9px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#reviews article { padding: 12px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#reviews span, #rating { color: var(--brown); }
+#reviewForm:not([hidden]) { display: grid; gap: 12px; margin-top: 16px; }
+#reviewForm textarea { height: auto; resize: vertical; }

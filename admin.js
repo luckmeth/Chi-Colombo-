@@ -424,6 +424,51 @@
     await refreshImages(row);
   });
 
+  function detailFields(p = {}) {
+    return `<div class="detail-fields">
+      <label>Description<textarea class="input" rows="4" name="description" maxlength="4000"
+        placeholder="Fabric, fit and care instructions">${esc(p.description)}</textarea></label>
+      <label>Shipping details<textarea class="input" rows="3" name="shipping_details" maxlength="2000"
+        placeholder="Leave blank to use the store shipping policy">${esc(p.shipping_details)}</textarea></label>
+      <label>Size chart<textarea class="input" rows="4" name="size_chart" maxlength="4000"
+        placeholder="Size | Chest (cm) | Length (cm)&#10;S | 94 | 66&#10;M | 99 | 68">${esc(p.size_chart)}</textarea></label>
+      <p class="hint">Paste a table from a spreadsheet or separate columns with |. Include units.</p>
+      ${dropzone({dz:'chart', folder:'products', label:'Upload size chart image', hint:'Drop an image or click to choose'})}
+      <label>Chart image URL<input class="input" name="chart_image" type="url" placeholder="https://…" value="${esc(p.chart_image)}"></label>
+      <img alt="Size chart preview" ${/^https:\/\//i.test(p.chart_image) ? `src="${esc(p.chart_image)}"` : 'hidden'}>
+    </div>`;
+  }
+
+  onDrop('chart', (zone, url) => {
+    const input = zone.parentElement.querySelector('[name="chart_image"]');
+    input.value = url;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches('.detail-fields [name="chart_image"]')) return;
+    const img = e.target.closest('.detail-fields').querySelector('img');
+    img.hidden = !/^https:\/\//i.test(e.target.value.trim());
+    if (!img.hidden) img.src = e.target.value.trim();
+  });
+
+  function readDetails(row) {
+    return Object.fromEntries($$('.detail-fields [name]', row)
+      .filter(el => el.defaultValue || el.value.trim())
+      .map(el => [el.name, el.value.trim() || null]));
+  }
+
+  async function showReviews(row) {
+    const reviews = await api(`/api/admin/products/${row.dataset.id}/reviews`);
+    if (!reviews) return;
+    $('[data-reviews]', row).innerHTML = reviews.map(r => `
+      <article class="review-entry">
+        <strong>${esc(r.display_name)} · ${r.rating}/5 · ${r.approved ? 'Published' : 'Pending'}</strong>
+        <p>${esc(r.body)}</p>
+        <button class="btn btn--slim" data-act="moderate" data-review="${r.id}" data-approve="${!r.approved}">${r.approved ? 'Hide' : 'Approve'}</button>
+        <button class="btn btn--slim btn--danger" data-act="remove-review" data-review="${r.id}">Delete</button>
+      </article>`).join('') || '<p>No reviews yet.</p>';
+  }
+
   async function loadProducts() {
     const list = await api('/api/admin/products');
     if (!list) return;
@@ -466,8 +511,13 @@
                 </select></label>
             </div>
 
+            ${detailFields(p)}
             <button class="btn btn--primary btn--slim" data-act="save">Save details</button>
             <button class="btn btn--slim btn--danger" data-act="archive">Archive</button>
+
+            <h3>Customer reviews</h3>
+            <button class="btn btn--slim" data-act="reviews">Manage reviews</button>
+            <div data-reviews></div>
 
             <h3>Photos</h3>
             <p class="hint">
@@ -532,6 +582,18 @@
     if (!row) return;
     const id = row.dataset.id;
 
+    const action = e.target.dataset.act;
+    if (action === 'reviews') return showReviews(row);
+    if (action === 'moderate' || action === 'remove-review') {
+      const remove = action === 'remove-review';
+      if (remove && !confirm('Delete this review permanently?')) return;
+      const saved = await api('/api/admin/reviews/' + e.target.dataset.review, remove
+        ? { method: 'DELETE' }
+        : { method: 'PATCH', body: JSON.stringify({ approved: e.target.dataset.approve === 'true' }) });
+      if (saved) await showReviews(row);
+      return;
+    }
+
     if (e.target.dataset.act === 'del-image') {
       if (!confirm('Remove this photo? The file is deleted from storage too.')) return;
       const fig = e.target.closest('.thumb');
@@ -558,6 +620,7 @@
 
     if (e.target.dataset.act === 'save') {
       const get = (f) => $(`[data-f="${f}"]`, row).value;
+      if ($('.detail-fields .is-busy', row)) return toast('Wait for the size chart upload.', true);
       const price = Math.round(parseFloat(get('price')) * 100);
 
       if (!Number.isFinite(price) || price < 0) return toast('Price must be a positive number', true);
@@ -565,6 +628,7 @@
       const saved = await api(`/api/admin/products/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({
+          ...readDetails(row),
           title: get('title'),
           handle: get('handle'),
           price_cents: price,
@@ -739,6 +803,7 @@
             <label>Sizes (comma separated) <input class="input" name="sizes" value="S, M, L, XL" required></label>
             <label>Starting stock per size <input class="input" name="qty" type="number" min="0" step="1" value="0" required></label>
           </div>
+          ${detailFields()}
           <button class="btn btn--primary" type="submit">Create product and variants</button>
           <button class="btn" type="button" data-act="cancel-new-product">Cancel</button>
         </div>
@@ -753,6 +818,7 @@
     if (e.target.id !== 'newProductForm') return;
     e.preventDefault();
     const form = e.target;
+    if ($('.detail-fields .is-busy', form)) return toast('Wait for the size chart upload.', true);
     const title = form.elements.title.value.trim();
     const price = Number(form.elements.price.value);
     const qty = Number(form.elements.qty.value);
@@ -762,7 +828,7 @@
     }
     const created = await api('/api/admin/products', {
       method: 'POST',
-      body: JSON.stringify({ title, handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), price_cents: Math.round(price * 100), status: 'draft' })
+      body: JSON.stringify({ ...readDetails(form), title, handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), price_cents: Math.round(price * 100), status: 'draft' })
     });
     if (!created) return;
     for (const size of sizes) {

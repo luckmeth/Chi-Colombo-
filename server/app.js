@@ -40,7 +40,6 @@ app.use('/api', (req, res, next) => {
 
 /* write endpoints get a tighter budget than reads */
 const writeLimiter = rateLimit({ windowMs: 60_000, max: 30 });
-
 /* The admin surface had no limit at all, which left the sign-in-backed routes
    open to being hammered. Higher than the storefront budget because the panel
    fires several requests per screen. */
@@ -122,6 +121,38 @@ app.get('/api/products', route(async (req, res) => {
   if (error) return fail(res, 500, 'Could not load products', error.message);
   res.json(data);
 }));
+
+const reviewLimit = rateLimit({ windowMs: 3600000, max: 6,
+  message: { error: 'Please wait before submitting another review.' } });
+
+app.get('/api/products/:id/reviews', route(async (req, res) => {
+  if (!isUuid(req.params.id)) return fail(res, 400, 'Invalid product');
+  const { data, error } = await admin.from('product_reviews')
+    .select('display_name,rating,body,created_at,products!inner(status)')
+    .eq('product_id', req.params.id).eq('products.status', 'active').eq('approved', true)
+    .order('created_at', { ascending: false }).limit(100);
+  if (error) return fail(res, 503, 'Reviews are currently unavailable.');
+  res.json(data.map(({ products, ...review }) => review));
+}));
+
+app.post('/api/products/:id/reviews', reviewLimit, route(async (req, res) => {
+  const { display_name, rating, body } = req.body ?? {};
+  if (!isUuid(req.params.id) || !Number.isInteger(rating) || rating < 1 || rating > 5 ||
+      typeof display_name !== 'string' || !display_name.trim() || display_name.length > 60 ||
+      typeof body !== 'string' || !body.trim() || body.length > 1500) {
+    return fail(res, 400, 'Enter a name, rating and review.');
+  }
+  const product = await admin.from('products').select('id').eq('id', req.params.id)
+    .eq('status', 'active').maybeSingle();
+  if (product.error) return fail(res, 503, 'Could not check product.');
+  if (!product.data) return fail(res, 404, 'Product not found.');
+  const { error } = await admin.from('product_reviews').insert({
+    product_id: req.params.id, display_name: display_name.trim(), rating, body: body.trim(), approved: false
+  });
+  if (error) return fail(res, 503, 'Could not save review. Please try again later.');
+  res.status(201).json({ pending: true });
+}));
+
 
 app.get('/api/products/:handle', route(async (req, res) => {
   const { data, error } = await admin

@@ -108,6 +108,90 @@
       </button>`;
   }
 
+  function sizeChart() {
+    const chart = product.size_chart?.trim();
+    const image = /^https:\/\//i.test(product.chart_image)
+      ? `<a href="${esc(product.chart_image)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(product.chart_image)}" alt="Size chart for ${esc(product.title)}"></a>` : '';
+    if (!chart) {
+      const sizes = [...new Set(active().map(v => v.size))].join(', ');
+      return image || `<p>${sizes ? 'Sizes: ' + esc(sizes) + '. ' : ''}Measurements have not been added yet.</p>`;
+    }
+    const rows = chart.split(/\r?\n/).filter(line => line.trim()).map(line => line.split(/[|\t]/));
+    if (!rows.length || rows[0].length < 2 || rows.some(row => row.length !== rows[0].length)) {
+      return image + `<p>${esc(chart)}</p>`;
+    }
+    return image + `<div class="chart-scroll"><table aria-label="Size chart">${rows.map((row, i) =>
+      '<tr>' + row.map(cell => i ? `<td>${esc(cell.trim())}</td>` : `<th scope="col">${esc(cell.trim())}</th>`).join('') + '</tr>'
+    ).join('')}</table></div>`;
+  }
+
+  function information() {
+    return `<div class="product-notes">
+      <details><summary>Size chart</summary>${sizeChart()}</details>
+      <details><summary>Shipping &amp; returns</summary>
+        <p>${esc(product.shipping_details || 'Islandwide delivery in Sri Lanka. Shipping charges are shown at checkout.')}</p>
+        <a href="/pages/shipping-policy">Shipping policy</a> · <a href="/pages/refund-policy">Returns &amp; exchanges</a>
+      </details>
+      <details><summary>Customer reviews <span id="rating"></span></summary>
+        <div id="reviews" aria-live="polite">Loading reviews…</div>
+        <form id="reviewForm" hidden>
+          <strong>Write a review</strong>
+          <label>Public name<input class="input" name="display_name" maxlength="60" required></label>
+          <label>Rating<select class="input" name="rating" required><option value="">Select a rating</option>
+            ${[5,4,3,2,1].map(n => `<option value="${n}">${'★'.repeat(n)} · ${n}/5</option>`).join('')}
+          </select></label>
+          <label>Your review<textarea class="input" rows="4" name="body" maxlength="1500" required></textarea></label>
+          <small>Reviews appear after approval. Please leave out personal contact details.</small>
+          <button class="btn btn--primary">Submit review</button>
+        </form>
+        <p role="status" id="reviewStatus"></p>
+      </details>
+    </div>`;
+  }
+
+  async function loadReviews() {
+    const url = window.CHIC_API_BASE + '/api/products/' + product.id + '/reviews';
+    const list = $('#reviews');
+    const form = $('#reviewForm');
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error();
+      const reviews = await res.json();
+      if (reviews.length) {
+        const average = reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length;
+        $('#rating').textContent = `★ ${average.toFixed(1)} (${reviews.length})`;
+      }
+      list.innerHTML = reviews.map(r => `<article><strong>${esc(r.display_name)}</strong>
+        <span aria-label="${r.rating} out of 5">${'★'.repeat(r.rating)}</span>
+        <p>${esc(r.body)}</p></article>`).join('') || '<p>Be the first to review this piece.</p>';
+      form.hidden = false;
+    } catch {
+      list.textContent = 'Reviews are temporarily unavailable.';
+      return;
+    }
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const button = $('button', form);
+      const status = $('#reviewStatus');
+      const data = Object.fromEntries(new FormData(form));
+      data.rating = Number(data.rating);
+      button.disabled = true;
+      try {
+        const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+        if (!res.ok) {
+          status.textContent = (await res.json()).error || 'Please try again.';
+          return;
+        }
+        form.hidden = true;
+        status.textContent = 'Thank you! Your review is awaiting approval.';
+      } catch {
+        status.textContent = 'Unable to send your review. Please try again.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
   function paint() {
     const variant = current();
     const price = variant?.price_cents ?? product.price_cents;
@@ -124,15 +208,11 @@
           ${product.compare_at_cents
             ? `<s>${money(product.compare_at_cents)}</s>` : ''}</p>
 
-        ${product.description ? `<p class="pdp__desc">${esc(product.description)}</p>` : ''}
+        <p class="pdp__desc">${esc(product.description || product.title + ' by Chic Colombo.')}</p>
 
         <div id="pdpControls">${controls()}</div>
 
-        <ul class="pdp__meta">
-          <li>Free islandwide delivery over LKR 10,000</li>
-          <li>Cut &amp; sewn in Colombo</li>
-          <li><a href="/pages/refund-policy">Returns &amp; exchanges</a></li>
-        </ul>
+        ${information()}
       </div>`;
   }
 
@@ -235,6 +315,7 @@
     size = inStock?.size ?? null;
 
     paint();
+    loadReviews();
     alsoLike();
   })();
 })();

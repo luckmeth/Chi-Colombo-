@@ -2,6 +2,9 @@
 
 Static storefront + Supabase-backed API.
 
+See [SEO rollout instructions](SEO.md) for the sitemap, Search Console setup,
+T-shirt keyword and product-copy plan, and launch checklist.
+
 ```
 chic-colombo/
 ├── index.html            storefront markup

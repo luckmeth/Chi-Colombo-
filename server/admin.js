@@ -76,7 +76,7 @@ adminRouter.get('/overview', route(async (_req, res) => {
     admin.from('newsletter_subscribers').select('id', { count: 'exact', head: true }),
     admin.from('product_variants')
       .select('id, sku, colour_name, size, inventory_qty, products(title)')
-      .lt('inventory_qty', 5).order('inventory_qty').limit(20)
+      .eq('is_active', true).lt('inventory_qty', 5).order('inventory_qty').limit(20)
   ]);
 
   const { data: revenue } = await admin
@@ -153,6 +153,12 @@ adminRouter.post('/variants', route(async (req, res) => {
   const body = pick(req.body, VARIANT_FIELDS);
   if (!isUuid(body.product_id)) return fail(res, 400, 'product_id must be a uuid');
   if (!body.colour_name) return fail(res, 400, 'colour_name is required');
+  if (!Number.isInteger(body.position)) {
+    const { data: last } = await admin.from('product_variants').select('position')
+      .eq('product_id', body.product_id).order('position', { ascending: false })
+      .limit(1).maybeSingle();
+    body.position = (last?.position ?? -1) + 1;
+  }
 
   const { data, error } = await admin.from('product_variants').insert(body).select().single();
   if (error) {
@@ -175,9 +181,22 @@ adminRouter.patch('/variants/:id', route(async (req, res) => {
 
 adminRouter.delete('/variants/:id', route(async (req, res) => {
   if (!isUuid(req.params.id)) return fail(res, 400, 'Bad variant id');
+  const { data: variant } = await admin
+    .from('product_variants').select('inventory_qty').eq('id', req.params.id).maybeSingle();
+  if (!variant) return fail(res, 404, 'Variant not found');
   const { error } = await admin
-    .from('product_variants').update({ is_active: false }).eq('id', req.params.id);
+    .from('product_variants').update({ is_active: false, inventory_qty: 0 }).eq('id', req.params.id);
   if (error) return fail(res, 500, 'Could not deactivate variant', error.message);
+
+  if (variant.inventory_qty > 0) {
+    await admin.from('stock_movements').insert({
+      variant_id: req.params.id,
+      delta: -variant.inventory_qty,
+      reason: 'variant removed',
+      note: 'Variant deactivated and remaining stock cleared',
+      actor: req.adminUser.id
+    });
+  }
   res.status(204).end();
 }));
 
@@ -341,6 +360,7 @@ adminRouter.post('/products/:id/images', route(async (req, res) => {
     product_id: req.params.id,
     url,
     alt: req.body?.alt ?? null,
+    colour_name: req.body?.colour_name || null,
     position: (last?.position ?? -1) + 1
   }).select().single();
 
@@ -352,7 +372,7 @@ adminRouter.patch('/images/:id', route(async (req, res) => {
   if (!isUuid(req.params.id)) return fail(res, 400, 'Bad image id');
 
   const { data, error } = await admin
-    .from('product_images').update(pick(req.body, ['alt']))
+    .from('product_images').update(pick(req.body, ['alt', 'colour_name']))
     .eq('id', req.params.id).select().single();
 
   if (error) return fail(res, 500, 'Could not update the image', error.message);
@@ -572,13 +592,17 @@ const mask = (value) => ({
 
 /** The only shape of payment settings that may leave the server. */
 async function paymentView() {
-  const { data, error } = await admin
-    .from('payment_settings').select('*').eq('id', 'global').maybeSingle();
+  const [payment, contact] = await Promise.all([
+    admin.from('payment_settings').select('*').eq('id', 'global').maybeSingle(),
+    admin.from('app_settings').select('whatsapp_number').eq('id', 'global').maybeSingle()
+  ]);
 
-  if (error) throw new Error(error.message);
+  if (payment.error) throw new Error(payment.error.message);
+  if (contact.error) throw new Error(contact.error.message);
 
-  const s = data ?? {};
+  const s = payment.data ?? {};
   return {
+    whatsapp_number: contact.data?.whatsapp_number ?? '',
     active_provider: s.active_provider ?? 'payhere',
 
     payhere_enabled: Boolean(s.payhere_enabled),
@@ -605,7 +629,13 @@ adminRouter.get('/payments', route(async (_req, res) => {
 
 adminRouter.patch('/payments', route(async (req, res) => {
   const body = pick(req.body, PAYMENT_FIELDS);
-  if (!Object.keys(body).length) return fail(res, 400, 'Nothing to update');
+  const hasWhatsApp = Object.hasOwn(req.body ?? {}, 'whatsapp_number');
+  const whatsappNumber = typeof req.body?.whatsapp_number === 'string'
+    ? req.body.whatsapp_number.trim() || null : null;
+  if (hasWhatsApp && whatsappNumber && !/^\+?[0-9\s().-]{8,24}$/.test(whatsappNumber)) {
+    return fail(res, 400, 'Enter a valid WhatsApp number with country code');
+  }
+  if (!Object.keys(body).length && !hasWhatsApp) return fail(res, 400, 'Nothing to update');
 
   /* An empty secret field means "leave it alone", not "erase it" — otherwise
      saving the form after a page load would wipe every stored key, since the
@@ -618,10 +648,17 @@ adminRouter.patch('/payments', route(async (req, res) => {
     return fail(res, 400, 'Unknown payment provider');
   }
 
-  const { error } = await admin
-    .from('payment_settings').update(body).eq('id', 'global');
+  if (Object.keys(body).length) {
+    const { error } = await admin
+      .from('payment_settings').update(body).eq('id', 'global');
+    if (error) return fail(res, 500, 'Could not save payment settings', error.message);
+  }
 
-  if (error) return fail(res, 500, 'Could not save payment settings', error.message);
+  if (hasWhatsApp) {
+    const { error } = await admin.from('app_settings')
+      .update({ whatsapp_number: whatsappNumber }).eq('id', 'global');
+    if (error) return fail(res, 500, 'Could not save WhatsApp number', error.message);
+  }
 
   /* echo the masked view, so the panel repaints from stored truth rather
      than from what it just typed */

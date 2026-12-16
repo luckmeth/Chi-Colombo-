@@ -140,6 +140,9 @@ create table if not exists product_images (
   position   int not null default 0
 );
 
+-- A product may have a separate photo set for each colourway.
+alter table product_images add column if not exists colour_name text;
+
 create index if not exists images_product_idx on product_images (product_id, position);
 
 -- ---------------------------------------------------------
@@ -618,7 +621,7 @@ select
   25,
   pos
 from sized
-on conflict (product_id, colour_name, size) do nothing;
+on conflict do nothing;
 
 -- accessories are one-size
 insert into product_variants (product_id, sku, colour_name, colour_hex, size, inventory_qty, position)
@@ -637,7 +640,7 @@ join lateral (values
     ('woven-belt',     'Leopard Tan',  '#B4703A'),
     ('island-sandals', 'Coconut',      '#F0E4D0')
   ) as c(handle, colour_name, colour_hex) on c.handle = p.handle
-on conflict (product_id, colour_name, size) do nothing;
+on conflict do nothing;
 
 -- ---------------------------------------------------------
 -- Collection membership

@@ -80,6 +80,7 @@
         <h2>Products &amp; stock</h2>
         <button class="btn btn--primary" id="newProduct">New product</button>
       </div>
+      <div id="newProductFormHost"></div>
       <div id="productList" class="stack"></div>
     </section>
 
@@ -158,7 +159,10 @@
           <label>Contact email <input class="input" type="email" name="contact_email"></label>
           <label>Support email <input class="input" type="email" name="support_email"></label>
           <label>Phone <input class="input" name="contact_phone"></label>
-          <label>WhatsApp <input class="input" name="whatsapp_number"></label>
+          <label>WhatsApp order number
+            <input class="input" name="whatsapp_number" placeholder="+94 77 123 4567">
+            <small>Include the country code. Checkout opens a prefilled order message for the customer to send.</small>
+          </label>
           <label>Hotline <input class="input" name="hotline"></label>
           <label>Google Maps URL <input class="input" name="google_maps_url"></label>
           <label>Address line 1 <input class="input" name="address_line1"></label>

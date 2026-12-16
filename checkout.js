@@ -1,10 +1,8 @@
 /* =========================================================
    Chic Colombo — checkout.
 
-   Collects the delivery address, creates the order, then hands off to
-   the payment provider. The order exists as 'pending' before payment
-   starts, so an abandoned payment leaves a record we can cancel and
-   restock rather than a silent gap.
+   Collects customer and delivery details, creates a pending order, then
+   opens WhatsApp with the order message ready for the customer to send.
 
    Shipping shown here is a quote from the API. The API charges its own
    figure at checkout regardless — the number on this page can be
@@ -14,11 +12,13 @@
 (function () {
   'use strict';
 
-  const { money, esc, $, $$, toast, query } = window.Chic;
+  const { money, esc, $, toast, query } = window.Chic;
 
   const host = $('#checkout');
   let shippingCents = 0;
   let submitting = false;
+  let checkoutState = null;
+  let whatsappNumber = '';
 
   const FIELDS = [
     ['email',      'Email',            'email',  true,  'you@example.com', 'email'],
@@ -66,6 +66,7 @@
   }
 
   function render(state) {
+    checkoutState = state;
     host.setAttribute('aria-busy', 'false');
 
     if (!state.items.length) {
@@ -89,14 +90,18 @@
         </label>
 
         <h2>Payment</h2>
-        <div class="paymethods" id="payMethods">
-          <p class="listing__msg">Checking available payment methods…</p>
+        <div class="checkout__offline">
+          <strong>Card payment is currently offline.</strong>
+          <span>${whatsappDigits(whatsappNumber).length >= 8
+            ? 'Place your order through WhatsApp and we’ll confirm it with you.'
+            : 'WhatsApp ordering is not configured. Please contact the store directly.'}</span>
         </div>
 
         <p class="checkout__msg" id="checkoutMsg" role="alert"></p>
 
-        <button class="btn btn--primary btn--full" type="submit" id="placeOrder">
-          PLACE ORDER
+        <button class="btn btn--primary btn--full" type="submit" id="placeOrder"
+                ${whatsappDigits(whatsappNumber).length >= 8 ? '' : 'disabled'}>
+          CONTINUE WITH WHATSAPP
         </button>
 
         <p class="checkout__fine">
@@ -108,44 +113,47 @@
 
       ${summary(state)}`;
 
-    paintMethods();
   }
 
-  /* ---------- payment methods ----------
-     Which providers are live is the server's answer, not the page's. An
-     unconfigured provider is shown but not selectable, so it is obvious
-     what is missing rather than silently absent. */
-
-  let methods = null;
-
-  async function loadMethods() {
-    const res = await fetch(window.CHIC_API_BASE + '/api/payments/methods').catch(() => null);
-    methods = res && res.ok ? await res.json().catch(() => null) : null;
+  function whatsappDigits(value) {
+    let digits = String(value ?? '').replace(/\D/g, '');
+    if (digits.startsWith('0')) digits = `94${digits.slice(1)}`;
+    return digits;
   }
 
-  function paintMethods() {
-    const box = $('#payMethods');
-    if (!box) return;
+  function whatsappOrderLink(order, customer) {
+    const number = whatsappDigits(whatsappNumber);
+    const address = customer.address;
+    const lines = [
+      `Hello Chic Colombo, I’d like to confirm order #${order.order_number}.`,
+      '', 'ORDER ITEMS',
+      ...(order.items?.length ? order.items : checkoutState.items).map((item) =>
+        `• ${item.title} — ${item.variant ?? `${item.colour} / ${item.size}`} × ${item.qty}: ${money(item.line_total_cents)}`),
+      '',
+      `Subtotal: ${money(order.subtotal_cents)}`,
+      `Delivery: ${order.shipping_cents === 0 ? 'Free' : money(order.shipping_cents)}`,
+      `Total: ${money(order.total_cents)}`,
+      '', 'CUSTOMER DETAILS',
+      `Name: ${address.full_name}`,
+      `Email: ${customer.email}`,
+      `Phone: ${address.phone}`,
+      `Delivery address: ${[address.line1, address.line2, address.city, address.district, address.postal_code, 'Sri Lanka'].filter(Boolean).join(', ')}`,
+      ...(address.note ? [`Order notes: ${address.note}`] : [])
+    ];
+    return `https://wa.me/${number}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
 
-    if (!methods || !methods.length) {
-      box.innerHTML = `
-        <p class="checkout__warn">
-          No payment method is configured yet. Add your PayHere keys in the
-          admin panel under <strong>Payments</strong> and this page will work.
-        </p>`;
-      return;
-    }
-
-    box.innerHTML = methods.map((m, i) => `
-      <label class="paymethod${m.enabled ? '' : ' is-off'}">
-        <input type="radio" name="provider" value="${esc(m.id)}"
-               ${m.enabled && !methods.slice(0, i).some((p) => p.enabled) ? 'checked' : ''}
-               ${m.enabled ? '' : 'disabled'}>
-        <span>
-          <strong>${esc(m.label)}</strong>
-          <em>${esc(m.note)}</em>
-        </span>
-      </label>`).join('');
+  function showOrderReady(order, customer) {
+    const href = whatsappOrderLink(order, customer);
+    host.innerHTML = `
+      <section class="checkout__ready">
+        <span class="chip chip--warn">Awaiting WhatsApp confirmation</span>
+        <h2>Order #${esc(order.order_number)} is ready</h2>
+        <p>Card payment is currently offline. Continue to WhatsApp to review your order message, then press <strong>Send</strong> to send it to Chic Colombo.</p>
+        <a class="btn btn--primary" href="${esc(href)}" target="_blank" rel="noopener noreferrer">CONTINUE ORDER IN WHATSAPP</a>
+        <p class="hint">Your order has been saved and the items are reserved while we confirm it.</p>
+        <a href="/" class="link-all">Back to the store</a>
+      </section>`;
   }
 
   /* ---------- submit ---------- */
@@ -171,9 +179,8 @@
       return;
     }
 
-    const provider = data.provider;
-    if (!provider) {
-      msg.textContent = 'Choose a payment method.';
+    if (whatsappDigits(whatsappNumber).length < 8) {
+      msg.textContent = 'WhatsApp ordering is not set up yet. Please contact the store directly.';
       return;
     }
 
@@ -181,74 +188,38 @@
     msg.textContent = '';
     const btn = $('#placeOrder');
     btn.disabled = true;
-    btn.textContent = 'PLACING ORDER…';
+    btn.textContent = 'PREPARING WHATSAPP ORDER…';
+
+    const address = {
+      full_name: data.full_name.trim(),
+      phone: data.phone.trim(),
+      line1: data.line1.trim(),
+      line2: data.line2?.trim() || null,
+      city: data.city.trim(),
+      district: data.district?.trim() || null,
+      postal_code: data.postal_code?.trim() || null,
+      country: 'LK',
+      note: data.note?.trim() || null
+    };
 
     const res = await window.ChicAPI.checkout({
       email: data.email.trim(),
-      address: {
-        full_name: data.full_name.trim(),
-        phone: data.phone.trim(),
-        line1: data.line1.trim(),
-        line2: data.line2?.trim() || null,
-        city: data.city.trim(),
-        district: data.district?.trim() || null,
-        postal_code: data.postal_code?.trim() || null,
-        country: 'LK',
-        note: data.note?.trim() || null
-      }
+      address
     });
 
     if (!res.ok) {
       submitting = false;
       btn.disabled = false;
-      btn.textContent = 'PLACE ORDER';
+      btn.textContent = 'CONTINUE WITH WHATSAPP';
       msg.textContent = res.error ?? 'We could not place that order.';
       /* a stock failure means the cart is stale — show the real numbers */
       if (res.status === 409) window.ChicCart.refresh();
       return;
     }
 
-    /* The order exists and stock is held. Hand off to the gateway. */
-    btn.textContent = 'REDIRECTING TO PAYMENT…';
-    await startPayment(provider, res.data.order_id, res.data.order_number);
-  }
-
-  /** Builds the provider's form server-side and posts the browser to it. */
-  async function startPayment(provider, orderId, orderNumber) {
-    const msg = $('#checkoutMsg');
-
-    const res = await fetch(window.CHIC_API_BASE + `/api/payments/${provider}/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ order_id: orderId })
-    }).catch(() => null);
-
-    const body = res ? await res.json().catch(() => null) : null;
-
-    if (!res || !res.ok || !body?.action) {
-      /* The order is placed; only the handoff failed. Send them to the
-         confirmation page, which shows how to pay or contact us — do not
-         strand them on a dead checkout. */
-      location.href = `/order/${orderNumber}?payment=failed`;
-      return;
-    }
-
-    /* auto-submitted form, because PayHere expects a POST with signed fields */
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = body.action;
-    form.style.display = 'none';
-
-    Object.entries(body.fields).forEach(([name, value]) => {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = value ?? '';
-      form.appendChild(input);
-    });
-
-    document.body.appendChild(form);
-    form.submit();
+    /* Keep WhatsApp as an explicit click so browsers do not block the handoff. */
+    submitting = false;
+    showOrderReady(res.data, { email: data.email.trim(), address });
   }
 
   host.addEventListener('submit', submit);
@@ -259,7 +230,7 @@
     await window.Chic.ready;
 
     if (query('cancelled')) {
-      toast('Payment cancelled — your cart is still here');
+      toast('Payment was cancelled — your cart is still here');
     }
 
     const state = await window.ChicCart.refresh();
@@ -271,7 +242,8 @@
 
     shippingCents = quote?.shipping_cents ?? 0;
 
-    await loadMethods();
+    const settings = await window.ChicAPI.settings();
+    whatsappNumber = settings?.whatsapp_number ?? '';
     render(state);
   })();
 })();

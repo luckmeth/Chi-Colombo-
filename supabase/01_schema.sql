@@ -125,6 +125,9 @@ create table if not exists product_images (
   position   int not null default 0
 );
 
+-- A product may have a separate photo set for each colourway.
+alter table product_images add column if not exists colour_name text;
+
 create index if not exists images_product_idx on product_images (product_id, position);
 
 -- ---------------------------------------------------------

@@ -22,6 +22,11 @@
   const active = () => (product?.product_variants ?? []).filter((v) => v.is_active);
 
   const colours = () => [...new Map(active().map((v) => [v.colour_name, v])).values()];
+  const imagesForColour = () => {
+    const all = [...(product.product_images ?? [])].sort((a, b) => a.position - b.position);
+    const specific = all.filter((img) => img.colour_name === colour);
+    return specific.length ? specific : all.filter((img) => !img.colour_name);
+  };
 
   const sizesFor = (colourName) => active()
     .filter((v) => v.colour_name === colourName)
@@ -32,7 +37,7 @@
   /* ---------- render ---------- */
 
   function gallery() {
-    const images = [...(product.product_images ?? [])].sort((a, b) => a.position - b.position);
+    const images = imagesForColour();
 
     if (!images.length) {
       return `<div class="pdp__figure"><span class="ph" style="background-image:${tone(2, 0)}"></span></div>`;
@@ -64,13 +69,18 @@
       <div class="pdp__row">
         <span class="pdp__label">Colour</span>
         <div class="swatches">
-          ${colours().map((v) => `
-            <button type="button" class="swatch${v.colour_name === colour ? ' is-on' : ''}"
+          ${colours().map((v) => {
+            const photo = [...(product.product_images ?? [])]
+              .filter((img) => img.colour_name === v.colour_name)
+              .sort((a, b) => a.position - b.position)[0];
+            return `<button type="button" class="swatch${v.colour_name === colour ? ' is-on' : ''}"
                     data-colour="${esc(v.colour_name)}" title="${esc(v.colour_name)}"
                     aria-pressed="${v.colour_name === colour}">
-              <i style="background:${esc(v.colour_hex ?? '#ccc')}"></i>
+              ${photo ? `<img class="swatch__image" src="${esc(photo.url)}" alt="">`
+                : `<i style="background:${esc(v.colour_hex ?? '#ccc')}"></i>`}
               <span>${esc(v.colour_name)}</span>
-            </button>`).join('')}
+            </button>`;
+          }).join('')}
         </div>
       </div>
 
@@ -105,7 +115,7 @@
     host.setAttribute('aria-busy', 'false');
     host.className = 'pdp';
     host.innerHTML = `
-      <div class="pdp__media">${gallery()}</div>
+      <div class="pdp__media" id="pdpMedia">${gallery()}</div>
 
       <div class="pdp__info">
         ${product.is_new ? '<span class="card__badge card__badge--static">NEW</span>' : ''}
@@ -153,6 +163,7 @@
         size = (list.find((v) => v.inventory_qty > 0) ?? list[0])?.size ?? null;
       }
       repaintControls();
+      $('#pdpMedia').innerHTML = gallery();
       return;
     }
 
@@ -217,7 +228,9 @@
     $('#crumbHere').textContent = product.title;
 
     /* open on the first colour that actually has stock */
-    const inStock = active().find((v) => v.inventory_qty > 0) ?? active()[0];
+    const requestedVariant = new URLSearchParams(location.search).get('variant');
+    const inStock = active().find((v) => v.id === requestedVariant) ??
+      active().find((v) => v.inventory_qty > 0) ?? active()[0];
     colour = inStock?.colour_name ?? null;
     size = inStock?.size ?? null;
 

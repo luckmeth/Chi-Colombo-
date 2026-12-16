@@ -1364,3 +1364,30 @@ textarea.input { resize: vertical; }
 #reviews span, #rating { color: var(--brown); }
 #reviewForm:not([hidden]) { display: grid; gap: 12px; margin-top: 16px; }
 #reviewForm textarea { height: auto; resize: vertical; }
+
+/* Keep homepage content visible even before scroll observers run. */
+.js body[data-hero] .reveal { opacity:1; transform:none; }
+.rail--featured { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:48px; overflow:visible; }
+.rail--featured .card { width:100%; }
+.featured-story { align-self:center; padding:32px; max-width:480px; }
+.featured-story h3 { font-size:clamp(28px,4vw,52px); line-height:1.1; color:var(--brown-deep); margin:12px 0 24px; }
+.featured-story p { line-height:1.8; margin-bottom:24px; }
+.destination-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
+.destination-card { position:relative; display:block; overflow:hidden; min-height:430px; color:white; background:#3b3329; }
+.destination-card img { position:absolute; width:100%; height:100%; object-fit:cover; transition:transform .6s; }
+.destination-card:hover img { transform:scale(1.04); }
+.destination-card::after { content:''; position:absolute; inset:0; background:linear-gradient(transparent 20%,rgba(0,0,0,.78)); }
+.destination-card div { position:absolute; z-index:1; bottom:0; padding:28px; }
+.destination-card span { font-size:11px; letter-spacing:2px; }
+.destination-card h3 { font-size:34px; margin:10px 0; }
+.destination-card p { line-height:1.5; margin:0 0 20px; }
+.destination-card b { font-size:12px; }
+.island-edit__intro { max-width:650px; line-height:1.8; margin:0 0 32px; }
+.photo-credit { font-size:11px; margin-top:18px; opacity:.7; }
+.card__missing { display:flex; flex-direction:column; justify-content:center; align-items:center; padding:24px; gap:12px; background:#eee6df; text-align:center; }
+@media(max-width:700px) {
+ .rail--featured { gap:0; grid-template-columns:1fr; }
+ .featured-story { padding:24px 0; }
+ .destination-cards { grid-template-columns:1fr; }
+ .destination-card { min-height:380px; }
+}

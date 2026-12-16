@@ -437,7 +437,8 @@
         const line = el.closest('.stockline[data-vid]');
         const newLine = el.closest('[data-new-variant]');
         let key = null;
-        if (el.dataset.f) key = `field:${el.dataset.f}`;
+        if (el.name && el.closest('.detail-fields')) key = 'detail:' + el.name;
+        else if (el.dataset.f) key = `field:${el.dataset.f}`;
         else if (el.hasAttribute('data-image-colour')) key = 'image-colour';
         else if (el.dataset.imageGroup) key = `image:${el.dataset.imageGroup}`;
         else if (line && el.dataset.vf) key = `variant:${line.dataset.vid}:${el.dataset.vf}`;
@@ -457,7 +458,8 @@
         const line = el.closest('.stockline[data-vid]');
         const newLine = el.closest('[data-new-variant]');
         let key = null;
-        if (el.dataset.f) key = `field:${el.dataset.f}`;
+        if (el.name && el.closest('.detail-fields')) key = 'detail:' + el.name;
+        else if (el.dataset.f) key = `field:${el.dataset.f}`;
         else if (el.hasAttribute('data-image-colour')) key = 'image-colour';
         else if (el.dataset.imageGroup) key = `image:${el.dataset.imageGroup}`;
         else if (line && el.dataset.vf) key = `variant:${line.dataset.vid}:${el.dataset.vf}`;
@@ -482,6 +484,134 @@
       })
     });
     await refreshImages(row);
+  });
+
+  function detailFields(p = {}) {
+    return `<div class="detail-fields">
+      <label>Description<textarea class="input" rows="4" name="description" maxlength="4000"
+        placeholder="Fabric, fit and care instructions">${esc(p.description)}</textarea></label>
+      <label>Shipping details<textarea class="input" rows="3" name="shipping_details" maxlength="2000"
+        placeholder="Leave blank to use the store shipping policy">${esc(p.shipping_details)}</textarea></label>
+      <label>Size chart<textarea class="input" rows="4" name="size_chart" maxlength="4000"
+        placeholder="Size | Chest (cm) | Length (cm)&#10;S | 94 | 66&#10;M | 99 | 68">${esc(p.size_chart)}</textarea></label>
+      <p class="hint">Paste a table from a spreadsheet or separate columns with |. Include units.</p>
+      ${dropzone({dz:'chart', folder:'products', label:'Upload size chart image', hint:'Drop an image or click to choose'})}
+      <label>Chart image URL<input class="input" name="chart_image" type="url" placeholder="https://…" value="${esc(p.chart_image)}"></label>
+      <img alt="Size chart preview" ${/^https:\/\//i.test(p.chart_image) ? `src="${esc(p.chart_image)}"` : 'hidden'}>
+    </div>`;
+  }
+
+  onDrop('chart', (zone, url) => {
+    const input = zone.parentElement.querySelector('[name="chart_image"]');
+    input.value = url;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches('.detail-fields [name="chart_image"]')) return;
+    const img = e.target.closest('.detail-fields').querySelector('img');
+    img.hidden = !/^https:\/\//i.test(e.target.value.trim());
+    if (!img.hidden) img.src = e.target.value.trim();
+  });
+
+  function readDetails(row) {
+    return Object.fromEntries($$('.detail-fields [name]', row)
+      .filter(el => el.defaultValue || el.value.trim())
+      .map(el => [el.name, el.value.trim() || null]));
+  }
+
+  async function showReviews(row) {
+    const reviews = await api(`/api/admin/products/${row.dataset.id}/reviews`);
+    if (!reviews) return;
+    $('[data-reviews]', row).innerHTML = reviews.map(r => `
+      <article class="review-entry">
+        <strong>${esc(r.display_name)} · ${r.rating}/5 · ${r.approved ? 'Published' : 'Pending'}</strong>
+        <p>${esc(r.body)}</p>
+        <button class="btn btn--slim" data-act="moderate" data-review="${r.id}" data-approve="${!r.approved}">${r.approved ? 'Hide' : 'Approve'}</button>
+        <button class="btn btn--slim btn--danger" data-act="remove-review" data-review="${r.id}">Delete</button>
+      </article>`).join('') || '<p>No reviews yet.</p>';
+  }
+
+  function colourHex(name) {
+    const key = name.toLowerCase().replace(/[^a-z]/g, '').replace(/gray/g, 'grey');
+    const aliases = { dbrown:'darkbrown', lbrown:'lightbrown', dblue:'darkblue', lblue:'lightblue',
+      dgreen:'darkgreen', lgreen:'lightgreen', ogreen:'olive', olivegreen:'olive', agreen:'armygreen',
+      tpurple:'taropurple', fgrey:'futuregrey', balck:'black' };
+    const colours = { darkbrown:'#654321', lightbrown:'#b5651d', armygreen:'#4b5320',
+      taropurple:'#b39bc8', futuregrey:'#969a9f' };
+    const value = aliases[key] || key;
+    if (colours[value]) return colours[value];
+    if (!value || !CSS.supports('color', value) || ['transparent','currentcolor','inherit','initial','unset'].includes(value)) return null;
+    const canvas = document.createElement('canvas').getContext('2d');
+    canvas.fillStyle = value;
+    return /^#[0-9a-f]{6}$/i.test(canvas.fillStyle) ? canvas.fillStyle : null;
+  }
+  document.addEventListener('input', e => {
+    if (!e.target.matches('[data-vf="colour_name"], #newProductForm [name="colour"]')) return;
+    const line = e.target.closest('.stockline, form');
+    const picker = line?.querySelector('[data-vf="colour_hex"], [name="hex"]');
+    const hex = colourHex(e.target.value);
+    if (picker && hex) picker.value = hex;
+  });
+
+  $('#saveAllProducts').addEventListener('click', async () => {
+    if ($('#productList .is-busy')) return toast('Wait for uploads to finish.', true);
+    if ($('#newProductForm')) return toast('Create or cancel the new product first.', true);
+    const rows = $$('#productList > .row');
+    const jobs = [];
+    for (const row of rows) {
+      const get = key => $('[data-f="' + key + '"]', row).value;
+      const price = Number(get('price'));
+      if (!get('title').trim() || !get('handle').trim() || !Number.isFinite(price) || price < 0) {
+        return toast('Check the title, handle and price for each product.', true);
+      }
+      const draft = $('[data-new-variant]', row);
+      if (draft && $('[data-vf="colour_name"]', draft).value.trim()) {
+        return toast('Add or clear the new variant before saving all.', true);
+      }
+      jobs.push(async () => api('/api/admin/products/' + row.dataset.id, {
+        method:'PATCH', body:JSON.stringify({ ...readDetails(row), title:get('title'),
+          handle:get('handle'), price_cents:Math.round(price * 100), status:get('status'),
+          audience:get('audience'), is_new:get('is_new') === 'true' })
+      }));
+      for (const line of $$('.stockline[data-vid]', row)) {
+        const val = key => $('[data-vf="' + key + '"]', line).value.trim();
+        if (!val('colour_name') || !val('size')) return toast('Each variant needs a colour and size.', true);
+        const field = $('input[placeholder="set qty"]', line);
+        if (field.value !== '' && (!Number.isInteger(Number(field.value)) || Number(field.value) < 0)) {
+          return toast('Stock quantities must be non-negative whole numbers.', true);
+        }
+        jobs.push(async () => api('/api/admin/variants/' + line.dataset.vid, {
+          method:'PATCH', body:JSON.stringify({ colour_name:val('colour_name'), colour_hex:val('colour_hex'), size:val('size') })
+        }));
+        if (field.value !== '') jobs.push(async () => {
+          const delta = Number(field.value) - Number($('.stockline__qty', line).textContent);
+          if (!delta) { field.value = ''; return true; }
+          const saved = await api('/api/admin/variants/' + line.dataset.vid + '/stock', {
+            method:'POST', body:JSON.stringify({ delta, reason:'recount' })
+          });
+          if (saved) { $('.stockline__qty', line).textContent = saved.inventory_qty; field.value = ''; }
+          return saved;
+        });
+      }
+    }
+    const button = $('#saveAllProducts');
+    const controls = $$('[data-view="products"] input, [data-view="products"] textarea, [data-view="products"] select, [data-view="products"] button');
+    const states = controls.map(el => el.disabled);
+    controls.forEach(el => el.disabled = true);
+    let completed = 0;
+    try {
+      for (const job of jobs) {
+        button.textContent = 'Saving ' + (completed + 1) + ' / ' + jobs.length;
+        if (!await job()) throw new Error('Save failed');
+        completed++;
+      }
+      toast('All product details, variants and entered quantities saved.');
+    } catch {
+      toast('Stopped after ' + completed + ' saves. Your edits remain here. Check the error and retry.', true);
+    } finally {
+      controls.forEach((el, i) => el.disabled = states[i]);
+      button.textContent = 'Save all';
+    }
   });
 
   async function loadProducts() {
@@ -538,7 +668,12 @@
                 </select></label>
             </div>
 
+            ${detailFields(p)}
             <button class="btn btn--primary btn--slim" data-act="save">Save details</button>
+
+            <h3>Customer reviews</h3>
+            <button class="btn btn--slim" data-act="reviews">Manage reviews</button>
+            <div data-reviews></div>
 
             <h3>Photos</h3>
             <p class="hint">
@@ -568,7 +703,7 @@
               <div class="stockline" data-vid="${v.id}">
                 <span class="stockline__name">
                   <input class="input input--slim" data-vf="colour_name" aria-label="Colour name" value="${esc(v.colour_name)}" style="width:140px">
-                  <input type="color" data-vf="colour_hex" aria-label="Colour swatch" value="${/^#[0-9a-f]{6}$/i.test(v.colour_hex ?? '') ? v.colour_hex : '#cccccc'}" style="width:38px;height:34px;padding:2px">
+                  <input type="color" data-vf="colour_hex" aria-label="Colour swatch" value="${/^#[0-9a-f]{6}$/i.test(v.colour_hex ?? '') ? v.colour_hex : (colourHex(v.colour_name) || '#cccccc')}" style="width:38px;height:34px;padding:2px">
                   <input class="input input--slim" data-vf="size" aria-label="Size" value="${esc(v.size)}" style="width:70px">
                 </span>
                 <span class="stockline__qty">${v.inventory_qty}</span>
@@ -602,6 +737,17 @@
     const row = e.target.closest('.row');
     if (!row) return;
     const id = row.dataset.id;
+
+    if (action?.dataset.act === 'reviews') return showReviews(row);
+    if (action?.dataset.act === 'moderate' || action?.dataset.act === 'remove-review') {
+      const remove = action.dataset.act === 'remove-review';
+      if (remove && !confirm('Delete this review permanently?')) return;
+      const saved = await api('/api/admin/reviews/' + action.dataset.review, remove
+        ? { method: 'DELETE' }
+        : { method: 'PATCH', body: JSON.stringify({ approved: action.dataset.approve === 'true' }) });
+      if (saved) await showReviews(row);
+      return;
+    }
 
     if (action?.dataset.act === 'toggle-product-status') {
       e.stopPropagation();
@@ -667,6 +813,7 @@
 
     if (e.target.dataset.act === 'save') {
       const get = (f) => $(`[data-f="${f}"]`, row).value;
+      if ($('.detail-fields .is-busy', row)) return toast('Wait for the size chart upload.', true);
       const price = Math.round(parseFloat(get('price')) * 100);
       const originalInput = get('compare_at_price').trim();
       const original = originalInput === '' ? null : Math.round(Number(originalInput) * 100);
@@ -679,6 +826,7 @@
       const saved = await api(`/api/admin/products/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({
+          ...readDetails(row),
           title: get('title'),
           handle: get('handle'),
           price_cents: price,
@@ -872,6 +1020,7 @@
             <label>Sizes (comma separated) <input class="input" name="sizes" value="S, M, L, XL, 2XL, 3XL" required></label>
             <label>Starting stock per size <input class="input" name="qty" type="number" min="0" step="1" value="0" required></label>
           </div>
+          ${detailFields()}
           <button class="btn btn--primary" type="submit">Create product and variants</button>
           <button class="btn" type="button" data-act="cancel-new-product">Cancel</button>
         </div>
@@ -886,6 +1035,7 @@
     if (e.target.id !== 'newProductForm') return;
     e.preventDefault();
     const form = e.target;
+    if ($('.detail-fields .is-busy', form)) return toast('Wait for the size chart upload.', true);
     const title = form.elements.title.value.trim();
     const price = Number(form.elements.price.value);
     const originalInput = form.elements.compare_at_price.value.trim();
@@ -901,7 +1051,14 @@
     }
     const created = await api('/api/admin/products', {
       method: 'POST',
-      body: JSON.stringify({ title, handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), price_cents: Math.round(price * 100), compare_at_cents: original === null ? null : Math.round(original * 100), status: 'draft' })
+      body: JSON.stringify({
+        ...readDetails(form),
+        title,
+        handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        price_cents: Math.round(price * 100),
+        compare_at_cents: original === null ? null : Math.round(original * 100),
+        status: 'draft'
+      })
     });
     if (!created) return;
     for (const size of sizes) {

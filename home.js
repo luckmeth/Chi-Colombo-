@@ -12,41 +12,6 @@
 
   const { esc, safeHref, cardEl, toCard, $, $$ } = window.Chic;
 
-  /* ---------- fallback catalogue ----------
-     Rendered immediately so the page is never blank, then replaced by the
-     live catalogue when the API answers. Prices are integer cents, as in
-     the database. */
-
-  const LATEST = [
-    { name: "Ceylon Ringer Tee",     variant: "Palm Green",   price_cents: 455000, badge: null,  handle: 'ceylon-ringer-tee' },
-    { name: "Monsoon Track Jacket",  variant: "Ceylon Brown", price_cents: 945000, badge: 'NEW', handle: 'monsoon-track-jacket' },
-    { name: "Sarong Short",          variant: "Coconut",      price_cents: 375000, badge: null,  handle: 'sarong-short' },
-    { name: "Galle Face Linen Set",  variant: "Coconut",      price_cents: 645000, badge: 'NEW', handle: 'galle-face-linen-set' },
-    { name: "Leopard Crest Tee",     variant: "Ceylon Brown", price_cents: 545000, badge: 'NEW', handle: 'leopard-crest-tee' },
-    { name: "Mirissa Crew Tank",     variant: "Monsoon Grey", price_cents: 465000, badge: 'NEW', handle: 'mirissa-crew-tank' },
-    { name: "Colombo Longline Tee",  variant: "Coconut",      price_cents: 445000, badge: 'NEW', handle: 'colombo-longline-tee' },
-    { name: "Pettah Panel Tank",     variant: "Indigo Batik", price_cents: 585000, badge: null,  handle: 'pettah-panel-tank' }
-  ];
-
-  const ACCESSORIES = [
-    { name: "Batik Tote",     variant: "Indigo Batik", price_cents: 550000, badge: null,  handle: 'batik-tote' },
-    { name: "Palm Cap",       variant: "Ceylon Brown", price_cents: 365000, badge: null,  handle: 'palm-cap' },
-    { name: "Woven Belt",     variant: "Leopard Tan",  price_cents: 420000, badge: null,  handle: 'woven-belt' },
-    { name: "Island Sandals", variant: "Coconut",      price_cents: 750000, badge: 'NEW', handle: 'island-sandals' }
-  ];
-
-  /* destination tiles per audience — [label, tone class, collection handle] */
-  const DESTINATIONS = {
-    mens: [
-      ['ARUGAM BAY', 'a1', 'd-arugam-bay'], ['ELLA', 'a2', 'd-ella'],
-      ['GALLE FACE', 'a3', 'd-galle-face'], ['PETTAH', 'a4', 'd-pettah']
-    ],
-    womens: [
-      ['MIRISSA', 'c2', 'd-mirissa'], ['CINNAMON GARDENS', 'c1', 'd-cinnamon-gardens'],
-      ['ELLA', 'c3', 'd-ella'], ['GALLE FACE', 'c5', 'd-galle-face']
-    ]
-  };
-
   /* ---------- hero slider ----------
      Slides come from /api/slides when the backend is up, otherwise from
      these defaults. A slide is either an image or a video; video slides
@@ -70,7 +35,7 @@
       eyebrow: 'THE FILM',
       title: 'An Evening in the Dry Zone',
       subtitle: 'Shot on a veranda above the paddy fields.',
-      cta_label: 'SHOP THE LOOK', cta_href: '/collections/latest'
+      cta_label: 'SHOP THE LOOK', cta_href: '/shop'
     }
   ];
 
@@ -258,64 +223,32 @@
     list.forEach((p, i) => rail.appendChild(cardEl(p, i + offset)));
   }
 
-  renderRail('latestRail', LATEST, 0);
-  renderRail('accRail', ACCESSORIES, 8);
-
-  /* ---------- live catalogue ----------
-     The rails render from the built-in arrays immediately so the page is
-     never blank. If the API answers, its catalogue replaces them. */
 
   async function hydrateFromApi() {
-    if (!window.ChicAPI || !(await window.ChicAPI.health())) return;
-
-    const swap = async (railId, collection, offset) => {
-      const rows = await window.ChicAPI.products({ collection, limit: 12 });
-      if (!rows || !rows.length) return;
-
-      const rail = document.getElementById(railId);
-      rail.innerHTML = '';
-      rows.map(toCard).forEach((p, i) => rail.appendChild(cardEl(p, i + offset)));
-    };
-
-    await Promise.all([
-      swap('latestRail', 'latest', 0),
-      swap('accRail', 'accessories', 8),
-      hydrateSlides()
-    ]);
-
-    document.documentElement.classList.add('api-live');
-  }
-
-  /* hero slides come from the admin panel once the backend is up */
-  async function hydrateSlides() {
+    const rail = $('#latestRail');
+    rail.innerHTML = '<p role="status">Loading the collection…</p>';
+    const rows = await window.ChicAPI.products({ limit: 100 });
+    rail.innerHTML = '';
+    if (!rows) {
+      rail.innerHTML = '<p>We couldn’t load the collection. <a href="/shop">Try the shop</a></p>';
+    } else if (!rows.length) {
+      rail.closest('section').hidden = true;
+    } else {
+      rows.map(toCard).forEach((p, i) => rail.appendChild(cardEl(p, i)));
+      rail.classList.toggle('rail--featured', rows.length < 3);
+      if (rows.length === 1) {
+        const story = document.createElement('div');
+        story.className = 'featured-story';
+        story.innerHTML = '<p class="eyebrow">In focus</p><h3>' + esc(rows[0].title) +
+          '</h3><p>Find your colour. Choose your fit. Explore the available sizes and make it yours.</p>' +
+          '<a class="btn btn--primary" href="/products/' + encodeURIComponent(rows[0].handle) + '">EXPLORE THE PIECE</a>';
+        rail.appendChild(story);
+      }
+    }
     const slides = await window.ChicAPI.slides();
-    if (slides && slides.length && heroSlider) heroSlider.replace(slides);
+    if (slides?.length && heroSlider) heroSlider.replace(slides);
   }
-
   hydrateFromApi();
-
-  /* ---------- destination grid ---------- */
-
-  const destGrid = $('#activityGrid');
-
-  function paintDestinations(which) {
-    destGrid.innerHTML = DESTINATIONS[which]
-      .map(([label, cls, handle]) =>
-        `<a class="tile" href="/collections/${handle}">
-           <span class="ph ph--${cls}"></span><h3>${label}</h3>
-         </a>`)
-      .join('');
-  }
-
-  paintDestinations('mens');
-
-  document.getElementById('activityTabs').addEventListener('click', (e) => {
-    const tab = e.target.closest('.tab');
-    if (!tab) return;
-    document.querySelectorAll('#activityTabs .tab')
-      .forEach((t) => t.classList.toggle('is-active', t === tab));
-    paintDestinations(tab.dataset.tab);
-  });
 
   /* ---------- carousel rails ---------- */
 

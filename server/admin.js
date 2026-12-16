@@ -64,6 +64,29 @@ adminRouter.get('/status', route(async (req, res) => {
 }));
 
 adminRouter.use(requireAdmin);
+adminRouter.get('/products/:id/reviews', route(async (req, res) => {
+  if (!isUuid(req.params.id)) return fail(res, 400, 'Invalid product');
+  const { data, error } = await admin.from('product_reviews').select('*')
+    .eq('product_id', req.params.id).order('approved').order('created_at', { ascending: false });
+  if (error) return fail(res, 503, 'Reviews unavailable. Check migration 07_product_details.sql.');
+  res.json(data);
+}));
+
+adminRouter.patch('/reviews/:id', route(async (req, res) => {
+  if (!isUuid(req.params.id) || typeof req.body?.approved !== 'boolean') return fail(res, 400, 'Invalid review');
+  const { error } = await admin.from('product_reviews').update({ approved: req.body.approved })
+    .eq('id', req.params.id).select('id').single();
+  if (error) return fail(res, 500, 'Could not update review.');
+  res.sendStatus(204);
+}));
+
+adminRouter.delete('/reviews/:id', route(async (req, res) => {
+  if (!isUuid(req.params.id)) return fail(res, 400, 'Invalid review');
+  const { error } = await admin.from('product_reviews').delete().eq('id', req.params.id);
+  if (error) return fail(res, 500, 'Could not delete review.');
+  res.sendStatus(204);
+}));
+
 
 /* ---------------------------------------------------------
    Dashboard
@@ -95,7 +118,7 @@ adminRouter.get('/overview', route(async (_req, res) => {
    Products & stock
    --------------------------------------------------------- */
 
-const PRODUCT_FIELDS = ['handle', 'title', 'description', 'status', 'audience',
+const PRODUCT_FIELDS = ['handle', 'title', 'description', 'size_chart', 'chart_image', 'shipping_details', 'status', 'audience',
   'price_cents', 'compare_at_cents', 'is_new', 'position'];
 
 adminRouter.get('/products', route(async (_req, res) => {
@@ -108,8 +131,21 @@ adminRouter.get('/products', route(async (_req, res) => {
   res.json(data);
 }));
 
+function validateDetails(body) {
+  for (const [key, max] of Object.entries({ description: 4000, size_chart: 4000, chart_image: 2048, shipping_details: 2000 })) {
+    if (body[key] != null && (typeof body[key] !== 'string' || body[key].length > max)) {
+      return key + ' must be text of at most ' + max + ' characters.';
+    }
+  }
+  if (body.chart_image && (!URL.canParse(body.chart_image) || new URL(body.chart_image).protocol !== 'https:')) {
+    return 'Use an HTTPS size chart image URL.';
+  }
+}
+
 adminRouter.post('/products', route(async (req, res) => {
   const body = pick(req.body, PRODUCT_FIELDS);
+  const issue = validateDetails(body);
+  if (issue) return fail(res, 400, issue);
   if (!body.handle || !body.title) return fail(res, 400, 'handle and title are required');
   if (!Number.isInteger(body.price_cents) || body.price_cents < 0) {
     return fail(res, 400, 'price_cents must be a non-negative whole number');
@@ -121,6 +157,7 @@ adminRouter.post('/products', route(async (req, res) => {
 
   const { data, error } = await admin.from('products').insert(body).select().single();
   if (error) {
+    if (error.code === 'PGRST204') return fail(res, 503, 'Apply 07_product_details.sql in Supabase before saving product details.');
     if (error.code === '23505') return fail(res, 409, 'That handle is already taken');
     return fail(res, 500, 'Could not create product', error.message);
   }
@@ -130,6 +167,8 @@ adminRouter.post('/products', route(async (req, res) => {
 adminRouter.patch('/products/:id', route(async (req, res) => {
   if (!isUuid(req.params.id)) return fail(res, 400, 'Bad product id');
   const body = pick(req.body, PRODUCT_FIELDS);
+  const issue = validateDetails(body);
+  if (issue) return fail(res, 400, issue);
   if (!Object.keys(body).length) return fail(res, 400, 'Nothing to update');
 
   if (body.price_cents !== undefined &&
@@ -153,6 +192,7 @@ adminRouter.patch('/products/:id', route(async (req, res) => {
   const { data, error } = await admin
     .from('products').update(body).eq('id', req.params.id).select().single();
 
+  if (error?.code === 'PGRST204') return fail(res, 503, 'Apply 07_product_details.sql in Supabase before saving product details.');
   if (error) return fail(res, 500, 'Could not update product', error.message);
   res.json(data);
 }));

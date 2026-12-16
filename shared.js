@@ -73,10 +73,10 @@ window.Chic = (function () {
        still gets the two-layer treatment rather than a dead card. */
     const front = product.image
       ? `<img class="ph ph--main" src="${esc(product.image)}" alt="${esc(product.name)}" loading="lazy">`
-      : `<span class="ph ph--main" style="background-image:${tone(index, 0)}"></span>`;
+      : `<span class="ph ph--main card__missing"><strong>${esc(product.name)}</strong><small>Photography coming soon</small></span>`;
 
-    const back = product.hover
-      ? `<img class="ph ph--alt" src="${esc(product.hover)}" alt="" loading="lazy">`
+    const back = (product.hover || product.image)
+      ? `<img class="ph ph--alt" src="${esc(product.hover || product.image)}" alt="" loading="lazy">`
       : `<span class="ph ph--alt" style="background-image:${tone(index, 5)}"></span>`;
 
     const price = Number(product.price_cents ?? 0);

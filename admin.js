@@ -412,6 +412,58 @@
     }
   }
 
+  function syncImageColourOptions(row) {
+    const names = [...new Set($$('.stockline[data-vid] [data-vf="colour_name"]', row)
+      .map((input) => input.value.trim()).filter(Boolean))];
+    const main = $('[data-image-colour]', row);
+    const selected = main.value;
+    main.innerHTML = `<option value="">All colours / general photos</option>${names.map((name) =>
+      `<option value="${esc(name)}">${esc(name)}</option>`).join('')}`;
+    main.value = names.includes(selected) ? selected : '';
+    refreshImages(row);
+  }
+
+  function snapshotProductEdits() {
+    return new Map($$('#productList > .row').map((row) => [row.dataset.id,
+      [...row.querySelectorAll('input, select, textarea')].flatMap((el) => {
+        const line = el.closest('.stockline[data-vid]');
+        const newLine = el.closest('[data-new-variant]');
+        let key = null;
+        if (el.dataset.f) key = `field:${el.dataset.f}`;
+        else if (el.hasAttribute('data-image-colour')) key = 'image-colour';
+        else if (el.dataset.imageGroup) key = `image:${el.dataset.imageGroup}`;
+        else if (line && el.dataset.vf) key = `variant:${line.dataset.vid}:${el.dataset.vf}`;
+        else if (line && el.placeholder === 'set qty') key = `stock:${line.dataset.vid}`;
+        else if (newLine && el.dataset.vf) key = `new:${el.dataset.vf}`;
+        return key ? [[key, el.value]] : [];
+      })
+    ]));
+  }
+
+  function restoreProductEdits(snapshot) {
+    for (const [productId, values] of snapshot) {
+      const row = $(`#productList > .row[data-id="${productId}"]`);
+      if (!row) continue;
+      const current = new Map();
+      for (const el of row.querySelectorAll('input, select, textarea')) {
+        const line = el.closest('.stockline[data-vid]');
+        const newLine = el.closest('[data-new-variant]');
+        let key = null;
+        if (el.dataset.f) key = `field:${el.dataset.f}`;
+        else if (el.hasAttribute('data-image-colour')) key = 'image-colour';
+        else if (el.dataset.imageGroup) key = `image:${el.dataset.imageGroup}`;
+        else if (line && el.dataset.vf) key = `variant:${line.dataset.vid}:${el.dataset.vf}`;
+        else if (line && el.placeholder === 'set qty') key = `stock:${line.dataset.vid}`;
+        else if (newLine && el.dataset.vf) key = `new:${el.dataset.vf}`;
+        if (key) current.set(key, el);
+      }
+      for (const [key, value] of values) {
+        const el = current.get(key);
+        if (el) el.value = value;
+      }
+    }
+  }
+
   onDrop('product-images', async (zone, url, file) => {
     const row = zone.closest('.row');
     await api(`/api/admin/products/${row.dataset.id}/images`, {
@@ -425,6 +477,7 @@
   });
 
   async function loadProducts() {
+    const pendingEdits = snapshotProductEdits();
     const list = await api('/api/admin/products');
     if (!list) return;
 
@@ -438,7 +491,7 @@
         <article class="row" data-id="${p.id}">
           <div class="row__head">
             <span class="row__title">${esc(p.title)}</span>
-            <span class="chip ${p.status === 'active' ? 'chip--ok' : ''}">${esc(p.status)}</span>
+            <span class="chip ${p.status === 'active' ? 'chip--ok' : 'chip--bad'}" data-status-chip>${esc(p.status)}</span>
             <span class="row__meta">${money(p.price_cents)}</span>
             <span class="row__spacer"></span>
             <span class="chip ${total === 0 ? 'chip--bad' : total < 10 ? 'chip--warn' : 'chip--ok'}">${total} in stock</span>
@@ -521,6 +574,7 @@
           </div>
         </article>`;
     }).join('') || '<p class="hint">No products yet.</p>';
+    restoreProductEdits(pendingEdits);
   }
 
   /* one delegated listener for the whole product list */
@@ -573,7 +627,15 @@
           is_new: get('is_new') === 'true'
         })
       });
-      if (saved) { toast('Product saved'); loadProducts(); }
+      if (saved) {
+        $('.row__title', row).textContent = saved.title;
+        const status = $('[data-status-chip]', row);
+        status.textContent = saved.status;
+        status.classList.toggle('chip--ok', saved.status === 'active');
+        status.classList.toggle('chip--bad', saved.status !== 'active');
+        $('.row__meta', row).textContent = money(saved.price_cents);
+        toast('Product saved');
+      }
       return;
     }
 
@@ -590,14 +652,19 @@
       const index = lines.indexOf(variantLine);
       const nextIndex = index + (e.target.dataset.act === 'variant-up' ? -1 : 1);
       if (nextIndex < 0 || nextIndex >= lines.length) return;
-      const reordered = [...lines];
-      [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+      if (e.target.dataset.act === 'variant-up') {
+        variantLine.parentElement.insertBefore(variantLine, lines[index - 1]);
+      } else {
+        variantLine.parentElement.insertBefore(lines[index + 1], variantLine);
+      }
+      const reordered = [...row.querySelectorAll('.stockline[data-vid]')];
       const variants = await Promise.all(reordered.map((line, position) =>
         api(`/api/admin/variants/${line.dataset.vid}`, {
           method: 'PATCH', body: JSON.stringify({ position })
         })
       ));
-      if (variants.every(Boolean)) { toast('Variant order updated'); loadProducts(); }
+      if (variants.every(Boolean)) toast('Variant order updated');
+      else loadProducts();
       return;
     }
     if (e.target.dataset.act === 'save-variant' && variantLine) {
@@ -606,7 +673,10 @@
         method: 'PATCH',
         body: JSON.stringify({ colour_name: get('colour_name'), colour_hex: get('colour_hex'), size: get('size') })
       });
-      if (saved) { toast('Variant saved'); loadProducts(); }
+      if (saved) {
+        syncImageColourOptions(row);
+        toast('Variant saved');
+      }
       return;
     }
     if (e.target.dataset.act === 'deactivate-variant' && variantLine) {

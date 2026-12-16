@@ -43,10 +43,13 @@
          the collection actually exists */
       const all = await window.ChicAPI.collections();
       const found = (all ?? []).find((c) => c.handle === handle);
+      const title = handle === 'm-tshirts' ? "Men's T-shirts"
+        : handle === 'w-tshirts' ? "Women's T-shirts"
+          : found?.title ?? handle;
 
       return {
-        heading: found?.title ?? handle,
-        crumb: found?.title ?? handle,
+        heading: title,
+        crumb: title,
         missing: !found,
         empty: 'Nothing in this collection yet.',
         fetch: () => window.ChicAPI.products({ collection: handle, limit: 60 })
@@ -85,7 +88,7 @@
   (async function init() {
     const view = await resolveView();
 
-    document.title = `${view.heading} | Chic Colombo`;
+    document.title = `${view.heading}${view.heading.toLowerCase().includes('t-shirts') ? ' in Sri Lanka' : ''} | Chic Colombo`;
     title.textContent = view.heading;
     crumb.textContent = view.crumb;
 

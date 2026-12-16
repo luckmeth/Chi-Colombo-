@@ -386,26 +386,40 @@
   /* ---------- products & stock ---------- */
 
   /* position is what the storefront reads: 0 is the card front, 1 the hover */
-  const thumbs = (images) => [...images]
+  const thumbs = (images, colourNames = []) => [...images]
     .sort((a, b) => a.position - b.position)
     .map((img, i) => `
       <figure class="thumb" draggable="true" data-img="${img.id}">
         <img src="${esc(img.url)}" alt="${esc(img.alt ?? '')}" loading="lazy">
         <figcaption>${i === 0 ? 'Front' : i === 1 ? 'Hover' : i + 1}</figcaption>
+        <select class="input" data-image-group="${img.id}" aria-label="Photo colour" style="width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px;font-size:10px">
+          <option value="" ${!img.colour_name ? 'selected' : ''}>General</option>
+          ${colourNames.map((name) => `<option value="${esc(name)}" ${img.colour_name === name ? 'selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>
+        <div class="thumb__order">
+          <button type="button" class="btn btn--slim" data-act="image-up" aria-label="Move photo earlier">↑</button>
+          <button type="button" class="btn btn--slim" data-act="image-down" aria-label="Move photo later">↓</button>
+        </div>
         <button class="thumb__x" type="button" data-act="del-image"
                 aria-label="Remove this photo">&times;</button>
       </figure>`).join('') || '<p class="hint">No photos yet.</p>';
 
   async function refreshImages(row) {
     const images = await api(`/api/admin/products/${row.dataset.id}/images`);
-    if (images) $('[data-images]', row).innerHTML = thumbs(images);
+    if (images) {
+      const colours = $$('[data-image-colour] option', row).map((o) => o.value).filter(Boolean);
+      $('[data-images]', row).innerHTML = thumbs(images, colours);
+    }
   }
 
   onDrop('product-images', async (zone, url, file) => {
     const row = zone.closest('.row');
     await api(`/api/admin/products/${row.dataset.id}/images`, {
       method: 'POST',
-      body: JSON.stringify({ url, alt: file.name.replace(/\.[^.]+$/, '') })
+      body: JSON.stringify({
+        url, alt: file.name.replace(/\.[^.]+$/, ''),
+        colour_name: $('[data-image-colour]', row)?.value || null
+      })
     });
     await refreshImages(row);
   });
@@ -416,7 +430,8 @@
 
     const box = $('#productList');
     box.innerHTML = list.map((p) => {
-      const variants = (p.product_variants ?? []).sort((a, b) => a.position - b.position);
+      const variants = (p.product_variants ?? []).filter((v) => v.is_active)
+        .sort((a, b) => a.position - b.position);
       const total = variants.reduce((n, v) => n + v.inventory_qty, 0);
 
       return `
@@ -456,10 +471,17 @@
 
             <h3>Photos</h3>
             <p class="hint">
-              Drag to reorder. The first photo is the card front, the second is
-              what shows on hover.
+              Use the arrows or drag to reorder. The first photo is the card
+              front and the second is shown on hover.
             </p>
-            <div class="thumbs" data-images>${thumbs(p.product_images ?? [])}</div>
+            <label class="block">Photos for colour
+              <select class="input" data-image-colour style="max-width:260px">
+                <option value="">All colours / general photos</option>
+                ${[...new Set(variants.map((v) => v.colour_name))].map((name) =>
+                  `<option value="${esc(name)}">${esc(name)}</option>`).join('')}
+              </select>
+            </label>
+            <div class="thumbs" data-images>${thumbs(p.product_images ?? [], [...new Set(variants.map((v) => v.colour_name))])}</div>
             ${dropzone({
               dz: 'product-images',
               folder: 'products',
@@ -473,8 +495,9 @@
             ${variants.map((v) => `
               <div class="stockline" data-vid="${v.id}">
                 <span class="stockline__name">
-                  <i class="swatch" style="background:${esc(v.colour_hex ?? '#ccc')}"></i>
-                  ${esc(v.colour_name)} / ${esc(v.size)}
+                  <input class="input input--slim" data-vf="colour_name" aria-label="Colour name" value="${esc(v.colour_name)}" style="width:140px">
+                  <input type="color" data-vf="colour_hex" aria-label="Colour swatch" value="${/^#[0-9a-f]{6}$/i.test(v.colour_hex ?? '') ? v.colour_hex : '#cccccc'}" style="width:38px;height:34px;padding:2px">
+                  <input class="input input--slim" data-vf="size" aria-label="Size" value="${esc(v.size)}" style="width:70px">
                 </span>
                 <span class="stockline__qty">${v.inventory_qty}</span>
                 <button class="btn btn--slim" data-delta="-1">−1</button>
@@ -482,7 +505,19 @@
                 <button class="btn btn--slim" data-delta="10">+10</button>
                 <input class="input input--slim" type="number" placeholder="set qty" style="width:110px">
                 <button class="btn btn--slim" data-act="set">Set</button>
+                <button class="btn btn--slim btn--primary" data-act="save-variant">Save variant</button>
+                <button class="btn btn--slim" data-act="variant-up" aria-label="Move variant up">↑</button>
+                <button class="btn btn--slim" data-act="variant-down" aria-label="Move variant down">↓</button>
+                <button class="btn btn--slim btn--danger" data-act="deactivate-variant">Remove</button>
               </div>`).join('') || '<p class="hint">No variants yet.</p>'}
+            <div class="stockline" data-new-variant>
+              <strong>New variant</strong>
+              <input class="input input--slim" data-vf="colour_name" placeholder="Colour" style="width:130px">
+              <input type="color" data-vf="colour_hex" aria-label="Colour swatch" value="#6b7758" style="width:38px;height:34px;padding:2px">
+              <input class="input input--slim" data-vf="size" placeholder="Size" style="width:70px">
+              <input class="input input--slim" data-vf="inventory_qty" type="number" min="0" value="0" placeholder="Qty" style="width:80px">
+              <button class="btn btn--slim btn--primary" data-act="add-variant">Add variant</button>
+            </div>
           </div>
         </article>`;
     }).join('') || '<p class="hint">No products yet.</p>';
@@ -502,6 +537,22 @@
       const fig = e.target.closest('.thumb');
       const done = await api(`/api/admin/images/${fig.dataset.img}`, { method: 'DELETE' });
       if (done) { toast('Photo removed'); refreshImages(row); }
+      return;
+    }
+
+    if (['image-up', 'image-down'].includes(e.target.dataset.act)) {
+      const fig = e.target.closest('.thumb');
+      const thumbsBox = fig?.parentElement;
+      const figures = [...(thumbsBox?.querySelectorAll('.thumb') ?? [])];
+      const index = figures.indexOf(fig);
+      const nextIndex = index + (e.target.dataset.act === 'image-up' ? -1 : 1);
+      if (index < 0 || nextIndex < 0 || nextIndex >= figures.length) return;
+      const reordered = [...figures];
+      [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+      const updated = await api(`/api/admin/products/${id}/images/reorder`, {
+        method: 'POST', body: JSON.stringify({ order: reordered.map((item) => item.dataset.img) })
+      });
+      if (updated) { thumbsBox.innerHTML = thumbs(updated, $$('[data-image-colour] option', row).map((o) => o.value).filter(Boolean)); toast('Photo order updated'); }
       return;
     }
 
@@ -533,6 +584,52 @@
       return;
     }
 
+    const variantLine = e.target.closest('.stockline[data-vid]');
+    if (['variant-up', 'variant-down'].includes(e.target.dataset.act) && variantLine) {
+      const lines = [...row.querySelectorAll('.stockline[data-vid]')];
+      const index = lines.indexOf(variantLine);
+      const nextIndex = index + (e.target.dataset.act === 'variant-up' ? -1 : 1);
+      if (nextIndex < 0 || nextIndex >= lines.length) return;
+      const reordered = [...lines];
+      [reordered[index], reordered[nextIndex]] = [reordered[nextIndex], reordered[index]];
+      const variants = await Promise.all(reordered.map((line, position) =>
+        api(`/api/admin/variants/${line.dataset.vid}`, {
+          method: 'PATCH', body: JSON.stringify({ position })
+        })
+      ));
+      if (variants.every(Boolean)) { toast('Variant order updated'); loadProducts(); }
+      return;
+    }
+    if (e.target.dataset.act === 'save-variant' && variantLine) {
+      const get = (key) => $('[data-vf="' + key + '"]', variantLine).value.trim();
+      const saved = await api(`/api/admin/variants/${variantLine.dataset.vid}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ colour_name: get('colour_name'), colour_hex: get('colour_hex'), size: get('size') })
+      });
+      if (saved) { toast('Variant saved'); loadProducts(); }
+      return;
+    }
+    if (e.target.dataset.act === 'deactivate-variant' && variantLine) {
+      if (!confirm('Remove this variant and clear its remaining stock? Order history will be kept.')) return;
+      const done = await api(`/api/admin/variants/${variantLine.dataset.vid}`, { method: 'DELETE' });
+      if (done) { toast('Variant removed and stock cleared'); loadProducts(); }
+      return;
+    }
+    const newVariant = e.target.closest('[data-new-variant]');
+    if (e.target.dataset.act === 'add-variant' && newVariant) {
+      const value = (key) => $('[data-vf="' + key + '"]', newVariant).value.trim();
+      const qty = Number(value('inventory_qty'));
+      if (!value('colour_name') || !value('size') || !Number.isInteger(qty) || qty < 0) {
+        return toast('Enter a colour, size, and whole number stock quantity', true);
+      }
+      const added = await api('/api/admin/variants', {
+        method: 'POST',
+        body: JSON.stringify({ product_id: id, colour_name: value('colour_name'), colour_hex: value('colour_hex'), size: value('size'), inventory_qty: qty, is_active: true })
+      });
+      if (added) { toast('Variant added'); loadProducts(); }
+      return;
+    }
+
     const line = e.target.closest('.stockline');
     if (!line) return;
     const vid = line.dataset.vid;
@@ -547,7 +644,7 @@
     }
 
     if (e.target.dataset.act === 'set') {
-      const field = line.querySelector('input');
+      const field = line.querySelector('input[placeholder="set qty"]');
       const target = parseInt(field.value, 10);
       if (!Number.isInteger(target) || target < 0) return toast('Enter a whole number', true);
 
@@ -560,6 +657,15 @@
       });
       if (res) { line.querySelector('.stockline__qty').textContent = res.inventory_qty; field.value = ''; toast('Stock set'); }
     }
+  });
+
+  $('#productList').addEventListener('change', async (e) => {
+    const selector = e.target.closest('[data-image-group]');
+    if (!selector) return;
+    const saved = await api(`/api/admin/images/${selector.dataset.imageGroup}`, {
+      method: 'PATCH', body: JSON.stringify({ colour_name: selector.value || null })
+    });
+    if (saved) toast('Photo colour updated');
   });
 
   /* ---- drag a photo onto another to reorder ----
@@ -609,27 +715,66 @@
       { method: 'POST', body: JSON.stringify({ order }) }
     );
 
-    if (updated) { box.innerHTML = thumbs(updated); toast('Photo order updated'); }
+    if (updated) {
+      const row = box.closest('.row');
+      const colours = $$('[data-image-colour] option', row).map((o) => o.value).filter(Boolean);
+      box.innerHTML = thumbs(updated, colours);
+      toast('Photo order updated');
+    }
     else await refreshImages(box.closest('.row'));   /* put the DOM back */
   });
 
-  $('#newProduct').addEventListener('click', async () => {
-    const title = prompt('Product name?');
-    if (!title) return;
+  $('#newProduct').addEventListener('click', () => {
+    const host = $('#newProductFormHost');
+    if (host.innerHTML) { host.innerHTML = ''; return; }
+    host.innerHTML = `
+      <form class="row is-open" id="newProductForm" style="margin-bottom:16px">
+        <div class="row__body">
+          <h3>Create a product</h3>
+          <div class="grid2" style="margin:16px 0">
+            <label>Product name <input class="input" name="title" required></label>
+            <label>Price (LKR) <input class="input" name="price" type="number" min="0" step="0.01" value="4500" required></label>
+            <label>First colour <input class="input" name="colour" value="Black" required></label>
+            <label>Colour swatch <input type="color" name="hex" value="#222222"></label>
+            <label>Sizes (comma separated) <input class="input" name="sizes" value="S, M, L, XL" required></label>
+            <label>Starting stock per size <input class="input" name="qty" type="number" min="0" step="1" value="0" required></label>
+          </div>
+          <button class="btn btn--primary" type="submit">Create product and variants</button>
+          <button class="btn" type="button" data-act="cancel-new-product">Cancel</button>
+        </div>
+      </form>`;
+    host.querySelector('[name="title"]').focus();
+  });
 
-    const rupees = parseFloat(prompt('Price in LKR?', '4500') ?? '');
-    if (!Number.isFinite(rupees) || rupees < 0) return toast('Invalid price', true);
-
+  $('#newProductFormHost').addEventListener('click', (e) => {
+    if (e.target.dataset.act === 'cancel-new-product') $('#newProductFormHost').innerHTML = '';
+  });
+  $('#newProductFormHost').addEventListener('submit', async (e) => {
+    if (e.target.id !== 'newProductForm') return;
+    e.preventDefault();
+    const form = e.target;
+    const title = form.elements.title.value.trim();
+    const price = Number(form.elements.price.value);
+    const qty = Number(form.elements.qty.value);
+    const sizes = [...new Set(form.elements.sizes.value.split(',').map((s) => s.trim()).filter(Boolean))];
+    if (!title || !form.elements.colour.value.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(qty) || qty < 0 || !sizes.length) {
+      return toast('Check the product, price, sizes, and stock values', true);
+    }
     const created = await api('/api/admin/products', {
       method: 'POST',
-      body: JSON.stringify({
-        title,
-        handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
-        price_cents: Math.round(rupees * 100),
-        status: 'draft'
-      })
+      body: JSON.stringify({ title, handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), price_cents: Math.round(price * 100), status: 'draft' })
     });
-    if (created) { toast('Product created as draft'); loadProducts(); }
+    if (!created) return;
+    for (const size of sizes) {
+      const variant = await api('/api/admin/variants', {
+        method: 'POST',
+        body: JSON.stringify({ product_id: created.id, colour_name: form.elements.colour.value.trim(), colour_hex: form.elements.hex.value, size, inventory_qty: qty, is_active: true })
+      });
+      if (!variant) return;
+    }
+    $('#newProductFormHost').innerHTML = '';
+    toast('Product and variants created as draft');
+    loadProducts();
   });
 
   /* ---------- hero slides ---------- */
@@ -1006,7 +1151,7 @@
         <div class="view__head">
           <h3>PayHere</h3>
           <span class="chip ${s.payhere_ready ? 'chip--ok' : 'chip--warn'}">
-            ${s.payhere_ready ? 'live on checkout' : 'not usable yet'}
+            ${s.payhere_ready ? 'configured · checkout offline' : 'not configured'}
           </span>
         </div>
         <p class="hint">
@@ -1060,6 +1205,15 @@
         </div>
 
         <button class="btn btn--primary" type="submit">Save PayPal</button>
+      </form>
+
+      <form class="card" id="whatsappOrdersForm">
+        <h3>WhatsApp orders</h3>
+        <p class="hint">Card payments are offline at checkout. Customers will open WhatsApp with their order and delivery details prefilled.</p>
+        <label>WhatsApp order number
+          <input class="input" data-f="whatsapp_number" value="${esc(s.whatsapp_number)}" placeholder="+94 77 123 4567">
+        </label>
+        <button class="btn btn--primary" type="submit">Save WhatsApp number</button>
       </form>`;
   }
 
@@ -1083,7 +1237,8 @@
     });
 
     if (saved) {
-      toast(saved.payhere_ready ? 'Saved — PayHere is live on checkout' : 'Saved');
+      toast(form.id === 'whatsappOrdersForm' ? 'WhatsApp order number saved'
+        : saved.payhere_ready ? 'Saved — card checkout remains offline' : 'Saved');
       loadPayments();
     }
   });

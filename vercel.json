@@ -3,14 +3,23 @@
   "framework": null,
   "cleanUrls": true,
   "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "chiccmb.com" }],
+      "destination": "https://www.chiccmb.com/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
+    { "source": "/robots.txt", "destination": "/api?__vpath=seo/robots.txt" },
+    { "source": "/sitemap.xml", "destination": "/api?__vpath=seo/sitemap.xml" },
+    { "source": "/products/:handle", "destination": "/api?__vpath=seo/products/:handle" },
+    { "source": "/collections/:handle", "destination": "/api?__vpath=seo/collections/:handle" },
+    { "source": "/pages/:slug", "destination": "/api?__vpath=seo/pages/:slug" },
+    { "source": "/shop", "destination": "/api?__vpath=seo/shop" },
+    { "source": "/search", "destination": "/api?__vpath=seo/search" },
     { "source": "/api/:path*", "destination": "/api?__vpath=:path*" },
-
-    { "source": "/collections/:handle", "destination": "/collection" },
-    { "source": "/products/:handle", "destination": "/product" },
-    { "source": "/pages/:slug", "destination": "/page" },
-    { "source": "/order/:number", "destination": "/confirmation" },
-    { "source": "/shop", "destination": "/collection" },
-    { "source": "/search", "destination": "/collection" }
+    { "source": "/order/:number", "destination": "/confirmation" }
   ]
 }

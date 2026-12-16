@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { admin, currentUser, configError, envReport } from './db.js';
 import { adminRouter } from './admin.js';
 import { paymentsRouter } from './payments.js';
+import { registerSeoRoutes } from './seo.js';
 
 const app = express();
 
@@ -30,11 +31,10 @@ app.use(cors({
   credentials: true
 }));
 
-/* Without credentials every route would fail obscurely deep inside a Supabase
-   call. Refuse them all at the door with the reason instead — except
-   /api/health, which exists precisely to report this. */
+/* Without credentials every API route would fail obscurely deep inside a
+   Supabase call. Keep health and the static robots response available. */
 app.use('/api', (req, res, next) => {
-  if (!configError || req.path === '/health') return next();
+  if (!configError || req.path === '/health' || req.path === '/seo/robots.txt') return next();
   res.status(503).json({ error: 'The server is not configured', detail: configError });
 });
 
@@ -461,11 +461,22 @@ app.post('/api/checkout', writeLimiter, route(async (req, res) => {
 
   const order = Array.isArray(data) ? data[0] : data;
 
+  await admin.from('orders').update({
+    payment_provider: 'whatsapp',
+    payment_status: 'pending'
+  }).eq('id', order.id);
+
+  const { data: orderItems, error: itemsError } = await admin
+    .from('order_items')
+    .select('title_snapshot, variant_snapshot, qty, unit_price_cents, line_total_cents')
+    .eq('order_id', order.id);
+  if (itemsError) console.error('[checkout] could not load order item snapshots', itemsError.message);
+
   /* the first entry in the timeline the tracking page shows */
   await admin.from('order_events').insert({
     order_id: order.id,
     status: 'pending',
-    note: 'Order placed'
+    note: 'WhatsApp order placed; awaiting customer confirmation'
   });
 
   res.status(201).json({
@@ -474,6 +485,13 @@ app.post('/api/checkout', writeLimiter, route(async (req, res) => {
     subtotal_cents: order.subtotal_cents,
     shipping_cents: order.shipping_cents,
     total_cents: order.total_cents,
+    items: (orderItems ?? []).map((item) => ({
+      title: item.title_snapshot,
+      variant: item.variant_snapshot,
+      qty: item.qty,
+      unit_price_cents: item.unit_price_cents,
+      line_total_cents: item.line_total_cents
+    })),
     currency: order.currency,
     status: order.status
   });
@@ -541,6 +559,8 @@ app.get('/api/health', route(async (_req, res) => {
     ...(error ? { error: error.message, env: envReport } : {})
   });
 }));
+
+registerSeoRoutes(app, admin);
 
 /* ---------------------------------------------------------
    Static site — development only.

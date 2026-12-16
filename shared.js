@@ -64,7 +64,9 @@ window.Chic = (function () {
     const el = document.createElement('article');
     el.className = 'card';
 
-    const href = product.handle ? `/products/${encodeURIComponent(product.handle)}` : '#';
+    const colourQuery = product.split_colour && product.variant
+      ? `?colour=${encodeURIComponent(product.variant)}` : '';
+    const href = product.handle ? `/products/${encodeURIComponent(product.handle)}${colourQuery}` : '#';
 
     /* Real photography when the product has any, the woven gradient otherwise.
        The hover layer falls back to a tone so a product with a single photo
@@ -77,9 +79,14 @@ window.Chic = (function () {
       ? `<img class="ph ph--alt" src="${esc(product.hover)}" alt="" loading="lazy">`
       : `<span class="ph ph--alt" style="background-image:${tone(index, 5)}"></span>`;
 
+    const price = Number(product.price_cents ?? 0);
+    const compare = Number(product.compare_at_cents ?? 0);
+    const discount = compare > price ? Math.round((compare - price) / compare * 100) : 0;
+
     el.innerHTML = `
       <a class="card__media" href="${href}" aria-label="${esc(product.name)}">
-        ${product.badge ? `<span class="card__badge">${esc(product.badge)}</span>` : ''}
+        ${discount ? `<span class="card__badge card__badge--sale">${discount}% OFF</span>` : ''}
+        ${product.badge && !discount ? `<span class="card__badge">${esc(product.badge)}</span>` : ''}
         ${front}
         ${back}
         <span class="card__quick" role="button" tabindex="0">QUICK ADD</span>
@@ -87,7 +94,7 @@ window.Chic = (function () {
       <div class="card__info">
         <a class="card__name" href="${href}">${esc(product.name)}</a>
         <p class="card__variant">${esc(product.variant)}</p>
-        <p class="card__price">${money(product.price_cents)}</p>
+        <p class="card__price">${product.price_from ? 'From ' : ''}${money(price)}${discount ? ` <s>${money(compare)}</s>` : ''}</p>
       </div>`;
 
     const quick = el.querySelector('.card__quick');
@@ -110,8 +117,11 @@ window.Chic = (function () {
     name: row.title,
     variant: row.default_colour ?? '',
     price_cents: row.price_cents ?? 0,
+    compare_at_cents: row.compare_at_cents ?? null,
     badge: row.is_new ? 'NEW' : null,
     handle: row.handle,
+    split_colour: row.split_colour === true,
+    price_from: row.price_from === true,
     /* product_cards exposes the first two images by position */
     image: row.primary_image ?? null,
     hover: row.hover_image ?? null,

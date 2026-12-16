@@ -700,6 +700,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
   font-size: 9px; font-weight: 700; letter-spacing: 1.2px;
   padding: 4px 8px;
 }
+.card__badge--sale { background: #b51e19; color: #fff; }
 
 .card__quick {
   position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 2;
@@ -719,6 +720,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 .card__name { margin: 0; font-size: 14px; font-weight: 400; color: var(--brown-deep); }
 .card__variant { margin: 2px 0 0; font-size: 11px; font-weight: 400; color: var(--muted); }
 .card__price { margin: 0; font-size: 11px; font-weight: 700; color: var(--brown-deep); }
+.card__price s { color: var(--muted); font-weight: 400; margin-left: 5px; }
 
 /* ---------------------------------------------------------
    Category tile
@@ -1180,7 +1182,10 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 .size { min-width: 52px; padding: 11px 12px; border: 1px solid var(--line); background: none; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--ink); }
 .size.is-on { border-color: var(--brown-deep); background: var(--brown-deep); color: var(--cream); }
 /* struck through rather than merely greyed — sold out should be unmistakable */
-.size[disabled] { opacity: .38; cursor: not-allowed; text-decoration: line-through; }
+.size[disabled] { opacity: .52; cursor: not-allowed; min-width: 78px; }
+.size[disabled] .size__label { text-decoration: line-through; }
+.size small { display: block; margin-top: 3px; font-size: 7px; line-height: 1; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; white-space: nowrap; }
+.size.is-on small { color: var(--cream); }
 
 .pdp__stock { font-size: 12.5px; color: var(--muted); margin: 0 0 16px; min-height: 18px; }
 
@@ -1189,6 +1194,7 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 .pdp__meta a { color: var(--brown); text-decoration: underline; text-underline-offset: 3px; }
 
 .card__badge--static { position: static; display: inline-block; margin-bottom: 8px; }
+.card__badge--static + .card__badge--static { margin-left: 6px; }
 
 /* ---------- cart page ---------- */
 

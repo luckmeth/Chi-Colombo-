@@ -114,6 +114,10 @@ adminRouter.post('/products', route(async (req, res) => {
   if (!Number.isInteger(body.price_cents) || body.price_cents < 0) {
     return fail(res, 400, 'price_cents must be a non-negative whole number');
   }
+  if (body.compare_at_cents != null &&
+      (!Number.isInteger(body.compare_at_cents) || body.compare_at_cents <= body.price_cents)) {
+    return fail(res, 400, 'compare_at_cents must be greater than price_cents');
+  }
 
   const { data, error } = await admin.from('products').insert(body).select().single();
   if (error) {
@@ -128,6 +132,24 @@ adminRouter.patch('/products/:id', route(async (req, res) => {
   const body = pick(req.body, PRODUCT_FIELDS);
   if (!Object.keys(body).length) return fail(res, 400, 'Nothing to update');
 
+  if (body.price_cents !== undefined &&
+      (!Number.isInteger(body.price_cents) || body.price_cents < 0)) {
+    return fail(res, 400, 'price_cents must be a non-negative whole number');
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'compare_at_cents') || body.price_cents !== undefined) {
+    const { data: current, error: currentError } = await admin.from('products')
+      .select('price_cents, compare_at_cents').eq('id', req.params.id).maybeSingle();
+    if (currentError) return fail(res, 500, 'Could not validate product prices', currentError.message);
+    if (!current) return fail(res, 404, 'Product not found');
+
+    const price = body.price_cents ?? current.price_cents;
+    const original = Object.prototype.hasOwnProperty.call(body, 'compare_at_cents')
+      ? body.compare_at_cents : current.compare_at_cents;
+    if (original != null && (!Number.isInteger(original) || original <= price)) {
+      return fail(res, 400, 'compare_at_cents must be greater than price_cents');
+    }
+  }
+
   const { data, error } = await admin
     .from('products').update(body).eq('id', req.params.id).select().single();
 
@@ -138,11 +160,23 @@ adminRouter.patch('/products/:id', route(async (req, res) => {
 adminRouter.delete('/products/:id', route(async (req, res) => {
   if (!isUuid(req.params.id)) return fail(res, 400, 'Bad product id');
 
-  /* archive rather than delete — order history references variants */
-  const { error } = await admin
-    .from('products').update({ status: 'archived' }).eq('id', req.params.id);
+  const { data: images, error: imageError } = await admin.from('product_images')
+    .select('url').eq('product_id', req.params.id);
+  if (imageError) return fail(res, 500, 'Could not prepare product deletion', imageError.message);
 
-  if (error) return fail(res, 500, 'Could not archive product', error.message);
+  const { error } = await admin.rpc('admin_delete_product', { p_product_id: req.params.id });
+  if (error?.code === 'P0002') return fail(res, 404, 'Product not found');
+  if (error) return fail(res, 500, 'Could not delete product', error.message);
+
+  /* Keep order snapshots, remove current cart lines atomically, and clean up
+     product photos after the database deletion succeeds. */
+  await Promise.all((images ?? []).map(async (image) => {
+    try {
+      const { count, error: referenceError } = await admin.from('product_images')
+        .select('id', { count: 'exact', head: true }).eq('url', image.url);
+      if (!referenceError && count === 0) await removeObject(image.url);
+    } catch { /* a storage cleanup issue must not undo a completed deletion */ }
+  }));
   res.status(204).end();
 }));
 
@@ -361,6 +395,7 @@ adminRouter.post('/products/:id/images', route(async (req, res) => {
     url,
     alt: req.body?.alt ?? null,
     colour_name: req.body?.colour_name || null,
+    image_type: 'auto',
     position: (last?.position ?? -1) + 1
   }).select().single();
 
@@ -371,8 +406,12 @@ adminRouter.post('/products/:id/images', route(async (req, res) => {
 adminRouter.patch('/images/:id', route(async (req, res) => {
   if (!isUuid(req.params.id)) return fail(res, 400, 'Bad image id');
 
+  if (req.body?.image_type && !['auto', 'product', 'size_chart'].includes(req.body.image_type)) {
+    return fail(res, 400, 'image_type must be auto, product, or size_chart');
+  }
+
   const { data, error } = await admin
-    .from('product_images').update(pick(req.body, ['alt', 'colour_name']))
+    .from('product_images').update(pick(req.body, ['alt', 'colour_name', 'image_type']))
     .eq('id', req.params.id).select().single();
 
   if (error) return fail(res, 500, 'Could not update the image', error.message);
@@ -501,7 +540,8 @@ adminRouter.post('/slides/reorder', route(async (req, res) => {
 const SETTING_FIELDS = ['brand_name', 'tagline', 'contact_email', 'support_email',
   'contact_phone', 'whatsapp_number', 'hotline', 'address_line1', 'address_line2',
   'city', 'country', 'google_maps_url', 'free_shipping_threshold_cents',
-  'flat_shipping_cents', 'currency', 'announcements', 'footer_note'];
+  'flat_shipping_cents', 'currency', 'announcements', 'footer_note',
+  'split_colours_into_products'];
 
 adminRouter.patch('/settings', route(async (req, res) => {
   const body = pick(req.body, SETTING_FIELDS);
@@ -509,6 +549,9 @@ adminRouter.patch('/settings', route(async (req, res) => {
 
   if (body.announcements && !Array.isArray(body.announcements)) {
     return fail(res, 400, 'announcements must be an array of strings');
+  }
+  if ('split_colours_into_products' in body && typeof body.split_colours_into_products !== 'boolean') {
+    return fail(res, 400, 'split_colours_into_products must be a boolean');
   }
 
   const { data, error } = await admin

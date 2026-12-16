@@ -288,6 +288,8 @@ label.block .input { margin-top: 5px; }
 .row__title { font-weight: 600; }
 .row__meta { font-size: 12px; color: var(--muted); }
 .row__spacer { margin-left: auto; }
+.row__actions { display: flex; align-items: center; gap: 6px; margin-left: 8px; }
+.row__actions .btn { white-space: nowrap; }
 
 .row__body { padding: 0 16px 16px; border-top: 1px solid var(--line); display: none; }
 .row.is-open .row__body { display: block; }
@@ -484,6 +486,12 @@ label.block .input { margin-top: 5px; }
   .side__foot { flex-direction: row; align-items: center; gap: 14px; padding: 12px 16px 0; }
 
   .main { padding: 18px 16px 50px; }
+}
+
+@media (max-width: 640px) {
+  .row__head { flex-wrap: wrap; }
+  .row__spacer { display: none; }
+  .row__actions { margin-left: auto; }
 }
 
 /* ---------------------------------------------------------

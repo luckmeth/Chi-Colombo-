@@ -429,7 +429,8 @@
         const line = el.closest('.stockline[data-vid]');
         const newLine = el.closest('[data-new-variant]');
         let key = null;
-        if (el.dataset.f) key = `field:${el.dataset.f}`;
+        if (el.name && el.closest('.detail-fields')) key = 'detail:' + el.name;
+        else if (el.dataset.f) key = `field:${el.dataset.f}`;
         else if (el.hasAttribute('data-image-colour')) key = 'image-colour';
         else if (el.dataset.imageGroup) key = `image:${el.dataset.imageGroup}`;
         else if (line && el.dataset.vf) key = `variant:${line.dataset.vid}:${el.dataset.vf}`;
@@ -449,7 +450,8 @@
         const line = el.closest('.stockline[data-vid]');
         const newLine = el.closest('[data-new-variant]');
         let key = null;
-        if (el.dataset.f) key = `field:${el.dataset.f}`;
+        if (el.name && el.closest('.detail-fields')) key = 'detail:' + el.name;
+        else if (el.dataset.f) key = `field:${el.dataset.f}`;
         else if (el.hasAttribute('data-image-colour')) key = 'image-colour';
         else if (el.dataset.imageGroup) key = `image:${el.dataset.imageGroup}`;
         else if (line && el.dataset.vf) key = `variant:${line.dataset.vid}:${el.dataset.vf}`;
@@ -520,6 +522,89 @@
         <button class="btn btn--slim btn--danger" data-act="remove-review" data-review="${r.id}">Delete</button>
       </article>`).join('') || '<p>No reviews yet.</p>';
   }
+
+  function colourHex(name) {
+    const key = name.toLowerCase().replace(/[^a-z]/g, '').replace(/gray/g, 'grey');
+    const aliases = { dbrown:'darkbrown', lbrown:'lightbrown', dblue:'darkblue', lblue:'lightblue',
+      dgreen:'darkgreen', lgreen:'lightgreen', ogreen:'olive', olivegreen:'olive', agreen:'armygreen',
+      tpurple:'taropurple', fgrey:'futuregrey', balck:'black' };
+    const colours = { darkbrown:'#654321', lightbrown:'#b5651d', armygreen:'#4b5320',
+      taropurple:'#b39bc8', futuregrey:'#969a9f' };
+    const value = aliases[key] || key;
+    if (colours[value]) return colours[value];
+    if (!value || !CSS.supports('color', value) || ['transparent','currentcolor','inherit','initial','unset'].includes(value)) return null;
+    const canvas = document.createElement('canvas').getContext('2d');
+    canvas.fillStyle = value;
+    return /^#[0-9a-f]{6}$/i.test(canvas.fillStyle) ? canvas.fillStyle : null;
+  }
+  document.addEventListener('input', e => {
+    if (!e.target.matches('[data-vf="colour_name"], #newProductForm [name="colour"]')) return;
+    const line = e.target.closest('.stockline, form');
+    const picker = line?.querySelector('[data-vf="colour_hex"], [name="hex"]');
+    const hex = colourHex(e.target.value);
+    if (picker && hex) picker.value = hex;
+  });
+
+  $('#saveAllProducts').addEventListener('click', async () => {
+    if ($('#productList .is-busy')) return toast('Wait for uploads to finish.', true);
+    if ($('#newProductForm')) return toast('Create or cancel the new product first.', true);
+    const rows = $$('#productList > .row');
+    const jobs = [];
+    for (const row of rows) {
+      const get = key => $('[data-f="' + key + '"]', row).value;
+      const price = Number(get('price'));
+      if (!get('title').trim() || !get('handle').trim() || !Number.isFinite(price) || price < 0) {
+        return toast('Check the title, handle and price for each product.', true);
+      }
+      const draft = $('[data-new-variant]', row);
+      if (draft && $('[data-vf="colour_name"]', draft).value.trim()) {
+        return toast('Add or clear the new variant before saving all.', true);
+      }
+      jobs.push(async () => api('/api/admin/products/' + row.dataset.id, {
+        method:'PATCH', body:JSON.stringify({ ...readDetails(row), title:get('title'),
+          handle:get('handle'), price_cents:Math.round(price * 100), status:get('status'),
+          audience:get('audience'), is_new:get('is_new') === 'true' })
+      }));
+      for (const line of $$('.stockline[data-vid]', row)) {
+        const val = key => $('[data-vf="' + key + '"]', line).value.trim();
+        if (!val('colour_name') || !val('size')) return toast('Each variant needs a colour and size.', true);
+        const field = $('input[placeholder="set qty"]', line);
+        if (field.value !== '' && (!Number.isInteger(Number(field.value)) || Number(field.value) < 0)) {
+          return toast('Stock quantities must be non-negative whole numbers.', true);
+        }
+        jobs.push(async () => api('/api/admin/variants/' + line.dataset.vid, {
+          method:'PATCH', body:JSON.stringify({ colour_name:val('colour_name'), colour_hex:val('colour_hex'), size:val('size') })
+        }));
+        if (field.value !== '') jobs.push(async () => {
+          const delta = Number(field.value) - Number($('.stockline__qty', line).textContent);
+          if (!delta) { field.value = ''; return true; }
+          const saved = await api('/api/admin/variants/' + line.dataset.vid + '/stock', {
+            method:'POST', body:JSON.stringify({ delta, reason:'recount' })
+          });
+          if (saved) { $('.stockline__qty', line).textContent = saved.inventory_qty; field.value = ''; }
+          return saved;
+        });
+      }
+    }
+    const button = $('#saveAllProducts');
+    const controls = $$('[data-view="products"] input, [data-view="products"] textarea, [data-view="products"] select, [data-view="products"] button');
+    const states = controls.map(el => el.disabled);
+    controls.forEach(el => el.disabled = true);
+    let completed = 0;
+    try {
+      for (const job of jobs) {
+        button.textContent = 'Saving ' + (completed + 1) + ' / ' + jobs.length;
+        if (!await job()) throw new Error('Save failed');
+        completed++;
+      }
+      toast('All product details, variants and entered quantities saved.');
+    } catch {
+      toast('Stopped after ' + completed + ' saves. Your edits remain here. Check the error and retry.', true);
+    } finally {
+      controls.forEach((el, i) => el.disabled = states[i]);
+      button.textContent = 'Save all';
+    }
+  });
 
   async function loadProducts() {
     const pendingEdits = snapshotProductEdits();
@@ -599,7 +684,7 @@
               <div class="stockline" data-vid="${v.id}">
                 <span class="stockline__name">
                   <input class="input input--slim" data-vf="colour_name" aria-label="Colour name" value="${esc(v.colour_name)}" style="width:140px">
-                  <input type="color" data-vf="colour_hex" aria-label="Colour swatch" value="${/^#[0-9a-f]{6}$/i.test(v.colour_hex ?? '') ? v.colour_hex : '#cccccc'}" style="width:38px;height:34px;padding:2px">
+                  <input type="color" data-vf="colour_hex" aria-label="Colour swatch" value="${/^#[0-9a-f]{6}$/i.test(v.colour_hex ?? '') ? v.colour_hex : (colourHex(v.colour_name) || '#cccccc')}" style="width:38px;height:34px;padding:2px">
                   <input class="input input--slim" data-vf="size" aria-label="Size" value="${esc(v.size)}" style="width:70px">
                 </span>
                 <span class="stockline__qty">${v.inventory_qty}</span>

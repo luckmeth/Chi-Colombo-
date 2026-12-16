@@ -41,8 +41,7 @@ window.Chic.ready = (async function layout() {
   ]);
 
   /* ---------- real logo swap-in ----------
-     The inline SVG marks are a stand-in. As soon as assets/logo.png
-     exists it replaces them everywhere. */
+     The inline SVG marks are stand-ins for the supplied logo artwork. */
 
   (function useRealLogo() {
     const mark = $('.logo__img');
@@ -62,7 +61,7 @@ window.Chic.ready = (async function layout() {
     }
 
     loadLogo(mark, '/assets/logo-mark.png');
-    loadLogo(footer, '/assets/logo.png');
+    loadLogo(footer, '/assets/logo-retina.png');
   })();
 
   /* ---------- announcement marquee ---------- */

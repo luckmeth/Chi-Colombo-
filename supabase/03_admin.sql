@@ -111,11 +111,15 @@ create table if not exists app_settings (
 
   announcements     jsonb default '[]'::jsonb,   -- marquee strings
   footer_note       text,
+  split_colours_into_products boolean not null default false,
 
   updated_at        timestamptz not null default now(),
 
   constraint settings_singleton check (id = 'global')
 );
+
+alter table app_settings
+  add column if not exists split_colours_into_products boolean not null default false;
 
 insert into app_settings (id, contact_email, contact_phone, whatsapp_number,
                           address_line1, city, footer_note)
@@ -207,6 +211,33 @@ begin
   return v_row;
 end;
 $$;
+
+-- Permanently remove a product without losing completed order snapshots.
+-- Open cart lines must be removed first because cart_items intentionally
+-- restricts variant deletion. SECURITY DEFINER is limited to service_role;
+-- the application calls it only after its admin gate succeeds.
+create or replace function admin_delete_product(p_product_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from products where id = p_product_id for update;
+  if not found then
+    raise exception 'Product % not found', p_product_id using errcode = 'P0002';
+  end if;
+
+  delete from cart_items ci
+  using product_variants v
+  where ci.variant_id = v.id and v.product_id = p_product_id;
+
+  delete from products where id = p_product_id;
+end;
+$$;
+
+revoke all on function admin_delete_product(uuid) from public, anon, authenticated;
+grant execute on function admin_delete_product(uuid) to service_role;
 
 -- =========================================================
 -- RLS

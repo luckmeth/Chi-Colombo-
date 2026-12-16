@@ -66,6 +66,77 @@ const isEmail = (v) =>
    Catalogue (public reads)
    --------------------------------------------------------- */
 
+const looksLikeSizeChart = (image) => {
+  const label = `${image?.alt ?? ''} ${image?.url ?? ''}`;
+  if (image?.image_type === 'size_chart') return true;
+  if (image?.image_type === 'product') return false;
+  return /size[\s_-]*(chart|guide)|measurements?/i.test(label);
+};
+
+async function colourCards(rows) {
+  if (!rows?.length) return rows ?? [];
+
+  const { data: settings, error: settingError } = await admin.from('app_settings')
+    .select('split_colours_into_products').eq('id', 'global').maybeSingle();
+  if (settingError || !settings?.split_colours_into_products) return rows;
+
+  const ids = rows.map((row) => row.id);
+  const [variantsResult, imagesResult] = await Promise.all([
+    admin.from('product_variants')
+      .select('id, product_id, colour_name, colour_hex, size, price_cents, inventory_qty, is_active, position')
+      .in('product_id', ids).eq('is_active', true).order('position'),
+    admin.from('product_images')
+      .select('product_id, url, alt, image_type, position, colour_name')
+      .in('product_id', ids).order('position')
+  ]);
+  if (variantsResult.error || imagesResult.error) return rows;
+
+  const byProductVariants = new Map();
+  for (const variant of variantsResult.data ?? []) {
+    if (!variant.colour_name) continue;
+    const list = byProductVariants.get(variant.product_id) ?? [];
+    list.push(variant);
+    byProductVariants.set(variant.product_id, list);
+  }
+  const byProductImages = new Map();
+  for (const image of imagesResult.data ?? []) {
+    if (looksLikeSizeChart(image)) continue;
+    const list = byProductImages.get(image.product_id) ?? [];
+    list.push(image);
+    byProductImages.set(image.product_id, list);
+  }
+
+  return rows.flatMap((product) => {
+    const variants = byProductVariants.get(product.id) ?? [];
+    const colours = new Map();
+    for (const variant of variants) {
+      const list = colours.get(variant.colour_name) ?? [];
+      list.push(variant);
+      colours.set(variant.colour_name, list);
+    }
+    if (!colours.size) return [product];
+
+    const images = byProductImages.get(product.id) ?? [];
+    const generalImages = images.filter((image) => !image.colour_name);
+    return [...colours.entries()].map(([colourName, colourVariants], colourPosition) => {
+      const colourImages = images.filter((image) => image.colour_name === colourName);
+      const gallery = colourImages.length ? colourImages : generalImages;
+      const prices = colourVariants.map((variant) => variant.price_cents ?? product.price_cents);
+      return {
+        ...product,
+        default_colour: colourName,
+        colour_hex: colourVariants[0].colour_hex,
+        price_cents: Math.min(...prices),
+        price_from: new Set(prices).size > 1,
+        primary_image: gallery[0]?.url ?? null,
+        hover_image: gallery[1]?.url ?? null,
+        position: Number(product.position ?? 0) * 1000 + colourPosition,
+        split_colour: true
+      };
+    });
+  });
+}
+
 app.get('/api/products', route(async (req, res) => {
   const { collection, audience } = req.query;
   const limit = Math.min(Number(req.query.limit) || 24, 100);
@@ -103,7 +174,8 @@ app.get('/api/products', route(async (req, res) => {
     if (cardErr) return fail(res, 500, 'Could not load products', cardErr.message);
 
     /* the collection's own ordering, not the catalogue-wide one */
-    return res.json(cards.sort((a, b) => rank.get(a.id) - rank.get(b.id)));
+    const ordered = cards.sort((a, b) => rank.get(a.id) - rank.get(b.id));
+    return res.json(await colourCards(ordered));
   }
 
   let query = admin.from('product_cards').select('*').order('position').limit(limit);
@@ -119,7 +191,7 @@ app.get('/api/products', route(async (req, res) => {
 
   const { data, error } = await query;
   if (error) return fail(res, 500, 'Could not load products', error.message);
-  res.json(data);
+  res.json(await colourCards(data));
 }));
 
 const reviewLimit = rateLimit({ windowMs: 3600000, max: 6,

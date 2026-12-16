@@ -92,8 +92,9 @@ window.ChicCart = (function () {
       return;
     }
 
-    const variants = (full.product_variants ?? [])
-      .filter((v) => v.is_active && v.inventory_qty > 0);
+    const available = (full.product_variants ?? []).filter((v) =>
+      v.is_active && (!product.split_colour || v.colour_name === product.variant));
+    const variants = available.filter((v) => v.inventory_qty > 0);
 
     if (!variants.length) {
       toast('Sold out');
@@ -105,7 +106,9 @@ window.ChicCart = (function () {
       return;
     }
 
-    location.href = `/products/${encodeURIComponent(product.handle)}`;
+    const colour = product.split_colour && product.variant
+      ? `?colour=${encodeURIComponent(product.variant)}` : '';
+    location.href = `/products/${encodeURIComponent(product.handle)}${colour}`;
   }
 
   /* ---------- painting ---------- */

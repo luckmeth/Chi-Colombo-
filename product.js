@@ -28,11 +28,51 @@
     return specific.length ? specific : all.filter((img) => !img.colour_name);
   };
 
-  const sizesFor = (colourName) => active()
-    .filter((v) => v.colour_name === colourName)
-    .sort((a, b) => a.position - b.position);
+  const APPAREL_SIZES = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
+  const sizeKey = (value) => String(value ?? '').trim().toUpperCase()
+    .replace(/^(ONE\s*SIZE|O\/S)$/, 'OS')
+    .replace(/^XXL$/, '2XL').replace(/^XXXL$/, '3XL');
 
-  const current = () => active().find((v) => v.colour_name === colour && v.size === size) ?? null;
+  const sizesFor = (colourName) => {
+    const variants = active().filter((v) => v.colour_name === colourName)
+      .sort((a, b) => a.position - b.position);
+    /* One-size products keep their own size; apparel always shows the full run. */
+    const apparelSizes = new Set([...APPAREL_SIZES, 'XS', 'XXS']);
+    if (!variants.some((v) => apparelSizes.has(sizeKey(v.size)))) return variants;
+
+    const bySize = new Map(variants.map((v) => [sizeKey(v.size), v]));
+    const standard = APPAREL_SIZES.map((label) => {
+      const variant = bySize.get(label);
+      return variant ? { ...variant, display_size: label } : {
+        size: label, display_size: label, inventory_qty: 0, is_active: true, missing: true
+      };
+    });
+    const smaller = variants.filter((v) => ['XXS', 'XS'].includes(sizeKey(v.size)))
+      .map((v) => ({ ...v, display_size: v.size }));
+    const custom = variants.filter((v) =>
+      !APPAREL_SIZES.includes(sizeKey(v.size)) && !['XXS', 'XS'].includes(sizeKey(v.size)))
+      .map((v) => ({ ...v, display_size: v.size }));
+    return [...smaller, ...standard, ...custom];
+  };
+
+  const current = () => active().find((v) =>
+    v.colour_name === colour && sizeKey(v.size) === sizeKey(size)) ?? null;
+
+  const priceDetails = (price) => {
+    const original = Number(product.compare_at_cents);
+    const sale = Number(price ?? product.price_cents);
+    const hasDiscount = Number.isFinite(original) && original > sale;
+    return {
+      sale,
+      original: hasDiscount ? original : null,
+      percent: hasDiscount ? Math.round((original - sale) / original * 100) : 0
+    };
+  };
+
+  const priceMarkup = (price) => {
+    const details = priceDetails(price);
+    return `${money(details.sale)}${details.original ? ` <s>${money(details.original)}</s>` : ''}`;
+  };
 
   /* ---------- render ---------- */
 
@@ -62,7 +102,8 @@
     const variant = current();
 
     /* out of stock is a real state, not an error — say which one applies */
-    const stock = !variant ? null : variant.inventory_qty;
+    const selectedSize = list.find((v) => sizeKey(v.size) === sizeKey(size));
+    const stock = selectedSize?.inventory_qty ?? variant?.inventory_qty ?? null;
     const soldOut = stock !== null && stock <= 0;
 
     return `
@@ -71,7 +112,9 @@
         <div class="swatches">
           ${colours().map((v) => {
             const photo = [...(product.product_images ?? [])]
-              .filter((img) => img.colour_name === v.colour_name)
+              .filter((img) => img.colour_name === v.colour_name && !(
+                img.image_type === 'size_chart' ||
+                (img.image_type !== 'product' && /size[\s_-]*(chart|guide)|measurements?/i.test(`${img.alt ?? ''} ${img.url ?? ''}`))))
               .sort((a, b) => a.position - b.position)[0];
             return `<button type="button" class="swatch${v.colour_name === colour ? ' is-on' : ''}"
                     data-colour="${esc(v.colour_name)}" title="${esc(v.colour_name)}"
@@ -88,11 +131,12 @@
         <span class="pdp__label">Size</span>
         <div class="sizes">
           ${list.map((v) => `
-            <button type="button" class="size${v.size === size ? ' is-on' : ''}"
-                    data-size="${esc(v.size)}" ${v.inventory_qty <= 0 ? 'disabled' : ''}
-                    aria-pressed="${v.size === size}"
-                    title="${v.inventory_qty <= 0 ? 'Sold out' : `${v.inventory_qty} in stock`}">
-              ${esc(v.size)}
+            <button type="button" class="size${sizeKey(v.size) === sizeKey(size) ? ' is-on' : ''}"
+                    data-size="${esc(v.display_size ?? v.size)}" ${v.inventory_qty <= 0 ? 'disabled' : ''}
+                    aria-pressed="${sizeKey(v.size) === sizeKey(size)}"
+                    aria-label="${esc(v.display_size ?? v.size)}${v.inventory_qty <= 0 ? ', out of stock' : `, ${v.inventory_qty} in stock`}"
+                    title="${v.inventory_qty <= 0 ? 'Out of stock' : `${v.inventory_qty} in stock`}">
+              <span class="size__label">${esc(v.display_size ?? v.size)}</span>${v.inventory_qty <= 0 ? '<small>Out of stock</small>' : ''}
             </button>`).join('')}
         </div>
       </div>
@@ -203,10 +247,9 @@
 
       <div class="pdp__info">
         ${product.is_new ? '<span class="card__badge card__badge--static">NEW</span>' : ''}
+        ${priceDetails(price).percent ? `<span class="card__badge card__badge--static card__badge--sale">${priceDetails(price).percent}% OFF</span>` : ''}
         <h1 class="pdp__title">${esc(product.title)}</h1>
-        <p class="pdp__price" id="pdpPrice">${money(price)}
-          ${product.compare_at_cents
-            ? `<s>${money(product.compare_at_cents)}</s>` : ''}</p>
+        <p class="pdp__price" id="pdpPrice">${priceMarkup(price)}</p>
 
         <p class="pdp__desc">${esc(product.description || product.title + ' by Chic Colombo.')}</p>
 
@@ -220,8 +263,16 @@
   function repaintControls() {
     $('#pdpControls').innerHTML = controls();
     const variant = current();
-    $('#pdpPrice').innerHTML = money(variant?.price_cents ?? product.price_cents) +
-      (product.compare_at_cents ? `<s>${money(product.compare_at_cents)}</s>` : '');
+    const details = priceDetails(variant?.price_cents ?? product.price_cents);
+    $('#pdpPrice').innerHTML = priceMarkup(variant?.price_cents ?? product.price_cents);
+    const saleBadge = $('.card__badge--sale', host);
+    if (saleBadge) saleBadge.remove();
+    if (details.percent) {
+      const badge = document.createElement('span');
+      badge.className = 'card__badge card__badge--static card__badge--sale';
+      badge.textContent = `${details.percent}% OFF`;
+      $('.pdp__title', host).before(badge);
+    }
   }
 
   /* ---------- events ---------- */
@@ -239,7 +290,7 @@
       colour = swatch.dataset.colour;
       /* the chosen size may not exist in the new colour */
       const list = sizesFor(colour);
-      if (!list.some((v) => v.size === size)) {
+      if (!list.some((v) => sizeKey(v.size) === sizeKey(size))) {
         size = (list.find((v) => v.inventory_qty > 0) ?? list[0])?.size ?? null;
       }
       repaintControls();
@@ -308,8 +359,13 @@
     $('#crumbHere').textContent = product.title;
 
     /* open on the first colour that actually has stock */
-    const requestedVariant = new URLSearchParams(location.search).get('variant');
+    const params = new URLSearchParams(location.search);
+    const requestedVariant = params.get('variant');
+    const requestedColour = params.get('colour');
+    const colourVariants = active().filter((v) =>
+      v.colour_name.toLowerCase() === String(requestedColour ?? '').toLowerCase());
     const inStock = active().find((v) => v.id === requestedVariant) ??
+      colourVariants.find((v) => v.inventory_qty > 0) ?? colourVariants[0] ??
       active().find((v) => v.inventory_qty > 0) ?? active()[0];
     colour = inStock?.colour_name ?? null;
     size = inStock?.size ?? null;

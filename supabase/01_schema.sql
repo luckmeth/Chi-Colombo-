@@ -122,11 +122,18 @@ create table if not exists product_images (
   product_id uuid not null references products (id) on delete cascade,
   url        text not null,
   alt        text,
+  image_type text not null default 'auto',
   position   int not null default 0
 );
 
 -- A product may have a separate photo set for each colourway.
 alter table product_images add column if not exists colour_name text;
+alter table product_images add column if not exists image_type text not null default 'auto';
+
+do $$ begin
+  alter table product_images add constraint product_images_image_type_check
+    check (image_type in ('auto', 'product', 'size_chart'));
+exception when duplicate_object then null; end $$;
 
 create index if not exists images_product_idx on product_images (product_id, position);
 
@@ -305,12 +312,22 @@ select
   p.position,
   coalesce(
     (select pi.url from product_images pi
-      where pi.product_id = p.id order by pi.position limit 1),
+      where pi.product_id = p.id
+        and pi.image_type <> 'size_chart'
+        and (pi.image_type = 'product' or (
+          coalesce(pi.alt, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'
+          and coalesce(pi.url, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'))
+      order by pi.position limit 1),
     null
   ) as primary_image,
   coalesce(
     (select pi.url from product_images pi
-      where pi.product_id = p.id order by pi.position offset 1 limit 1),
+      where pi.product_id = p.id
+        and pi.image_type <> 'size_chart'
+        and (pi.image_type = 'product' or (
+          coalesce(pi.alt, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'
+          and coalesce(pi.url, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'))
+      order by pi.position offset 1 limit 1),
     null
   ) as hover_image,
   (select v.colour_name from product_variants v

@@ -137,11 +137,18 @@ create table if not exists product_images (
   product_id uuid not null references products (id) on delete cascade,
   url        text not null,
   alt        text,
+  image_type text not null default 'auto',
   position   int not null default 0
 );
 
 -- A product may have a separate photo set for each colourway.
 alter table product_images add column if not exists colour_name text;
+alter table product_images add column if not exists image_type text not null default 'auto';
+
+do $$ begin
+  alter table product_images add constraint product_images_image_type_check
+    check (image_type in ('auto', 'product', 'size_chart'));
+exception when duplicate_object then null; end $$;
 
 create index if not exists images_product_idx on product_images (product_id, position);
 
@@ -320,12 +327,22 @@ select
   p.position,
   coalesce(
     (select pi.url from product_images pi
-      where pi.product_id = p.id order by pi.position limit 1),
+      where pi.product_id = p.id
+        and pi.image_type <> 'size_chart'
+        and (pi.image_type = 'product' or (
+          coalesce(pi.alt, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'
+          and coalesce(pi.url, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'))
+      order by pi.position limit 1),
     null
   ) as primary_image,
   coalesce(
     (select pi.url from product_images pi
-      where pi.product_id = p.id order by pi.position offset 1 limit 1),
+      where pi.product_id = p.id
+        and pi.image_type <> 'size_chart'
+        and (pi.image_type = 'product' or (
+          coalesce(pi.alt, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'
+          and coalesce(pi.url, '') !~* 'size[[:space:]_-]*(chart|guide)|measurements?'))
+      order by pi.position offset 1 limit 1),
     null
   ) as hover_image,
   (select v.colour_name from product_variants v
@@ -804,11 +821,15 @@ create table if not exists app_settings (
 
   announcements     jsonb default '[]'::jsonb,   -- marquee strings
   footer_note       text,
+  split_colours_into_products boolean not null default false,
 
   updated_at        timestamptz not null default now(),
 
   constraint settings_singleton check (id = 'global')
 );
+
+alter table app_settings
+  add column if not exists split_colours_into_products boolean not null default false;
 
 insert into app_settings (id, contact_email, contact_phone, whatsapp_number,
                           address_line1, city, footer_note)
@@ -900,6 +921,33 @@ begin
   return v_row;
 end;
 $$;
+
+-- Permanently remove a product without losing completed order snapshots.
+-- Open cart lines must be removed first because cart_items intentionally
+-- restricts variant deletion. SECURITY DEFINER is limited to service_role;
+-- the application calls it only after its admin gate succeeds.
+create or replace function admin_delete_product(p_product_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from products where id = p_product_id for update;
+  if not found then
+    raise exception 'Product % not found', p_product_id using errcode = 'P0002';
+  end if;
+
+  delete from cart_items ci
+  using product_variants v
+  where ci.variant_id = v.id and v.product_id = p_product_id;
+
+  delete from products where id = p_product_id;
+end;
+$$;
+
+revoke all on function admin_delete_product(uuid) from public, anon, authenticated;
+grant execute on function admin_delete_product(uuid) to service_role;
 
 -- =========================================================
 -- RLS

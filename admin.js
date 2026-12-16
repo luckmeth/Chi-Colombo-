@@ -386,6 +386,9 @@
   /* ---------- products & stock ---------- */
 
   /* position is what the storefront reads: 0 is the card front, 1 the hover */
+  const isSizeChartImage = (img) => img.image_type === 'size_chart' ||
+    (img.image_type !== 'product' && /size[\s_-]*(chart|guide)|measurements?/i.test(`${img.alt ?? ''} ${img.url ?? ''}`));
+
   const thumbs = (images, colourNames = []) => [...images]
     .sort((a, b) => a.position - b.position)
     .map((img, i) => `
@@ -395,6 +398,11 @@
         <select class="input" data-image-group="${img.id}" aria-label="Photo colour" style="width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px;font-size:10px">
           <option value="" ${!img.colour_name ? 'selected' : ''}>General</option>
           ${colourNames.map((name) => `<option value="${esc(name)}" ${img.colour_name === name ? 'selected' : ''}>${esc(name)}</option>`).join('')}
+        </select>
+        <select class="input" data-image-type="${img.id}" aria-label="Photo type" style="width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:4px;font-size:10px">
+          <option value="auto" ${(img.image_type ?? 'auto') === 'auto' ? 'selected' : ''}>Auto detect (${isSizeChartImage(img) ? 'size chart' : 'product photo'})</option>
+          <option value="product" ${img.image_type === 'product' ? 'selected' : ''}>Product photo</option>
+          <option value="size_chart" ${img.image_type === 'size_chart' ? 'selected' : ''}>Size chart (hide from cards)</option>
         </select>
         <div class="thumb__order">
           <button type="button" class="btn btn--slim" data-act="image-up" aria-label="Move photo earlier">↑</button>
@@ -622,9 +630,17 @@
           <div class="row__head">
             <span class="row__title">${esc(p.title)}</span>
             <span class="chip ${p.status === 'active' ? 'chip--ok' : 'chip--bad'}" data-status-chip>${esc(p.status)}</span>
-            <span class="row__meta">${money(p.price_cents)}</span>
+            <span class="row__meta">${p.compare_at_cents > p.price_cents
+              ? `${money(p.price_cents)} <s>${money(p.compare_at_cents)}</s>` : money(p.price_cents)}</span>
             <span class="row__spacer"></span>
             <span class="chip ${total === 0 ? 'chip--bad' : total < 10 ? 'chip--warn' : 'chip--ok'}">${total} in stock</span>
+            <span class="row__actions">
+              <button type="button" class="btn btn--slim" data-act="toggle-product-status"
+                      data-next-status="${p.status === 'active' ? 'draft' : 'active'}">
+                ${p.status === 'active' ? 'Deactivate' : 'Activate'}
+              </button>
+              <button type="button" class="btn btn--slim btn--danger" data-act="delete-product">Delete</button>
+            </span>
           </div>
           <div class="row__body">
             <div class="grid2" style="margin:16px 0">
@@ -632,6 +648,9 @@
               <label>Handle <input class="input" data-f="handle" value="${esc(p.handle)}"></label>
               <label>Price (LKR) <input class="input" type="number" step="0.01" min="0"
                      data-f="price" value="${(p.price_cents / 100).toFixed(2)}"></label>
+              <label>Original price (LKR) <input class="input" type="number" step="0.01" min="0"
+                     data-f="compare_at_price" value="${p.compare_at_cents == null ? '' : (p.compare_at_cents / 100).toFixed(2)}"
+                     placeholder="Optional; must be higher than the sale price"></label>
               <label>Status
                 <select class="input" data-f="status">
                   ${['active', 'draft', 'archived'].map((s) =>
@@ -651,7 +670,6 @@
 
             ${detailFields(p)}
             <button class="btn btn--primary btn--slim" data-act="save">Save details</button>
-            <button class="btn btn--slim btn--danger" data-act="archive">Archive</button>
 
             <h3>Customer reviews</h3>
             <button class="btn btn--slim" data-act="reviews">Manage reviews</button>
@@ -660,7 +678,8 @@
             <h3>Photos</h3>
             <p class="hint">
               Use the arrows or drag to reorder. The first photo is the card
-              front and the second is shown on hover.
+              front and the second is shown on hover. Mark size-chart images
+              below to keep them out of product cards.
             </p>
             <label class="block">Photos for colour
               <select class="input" data-image-colour style="max-width:260px">
@@ -714,24 +733,59 @@
 
   /* one delegated listener for the whole product list */
   $('#productList').addEventListener('click', async (e) => {
-    const head = e.target.closest('.row__head');
-    if (head) { head.parentElement.classList.toggle('is-open'); return; }
-
+    const action = e.target.closest('[data-act]');
     const row = e.target.closest('.row');
     if (!row) return;
     const id = row.dataset.id;
 
-    const action = e.target.dataset.act;
-    if (action === 'reviews') return showReviews(row);
-    if (action === 'moderate' || action === 'remove-review') {
-      const remove = action === 'remove-review';
+    if (action?.dataset.act === 'reviews') return showReviews(row);
+    if (action?.dataset.act === 'moderate' || action?.dataset.act === 'remove-review') {
+      const remove = action.dataset.act === 'remove-review';
       if (remove && !confirm('Delete this review permanently?')) return;
-      const saved = await api('/api/admin/reviews/' + e.target.dataset.review, remove
+      const saved = await api('/api/admin/reviews/' + action.dataset.review, remove
         ? { method: 'DELETE' }
-        : { method: 'PATCH', body: JSON.stringify({ approved: e.target.dataset.approve === 'true' }) });
+        : { method: 'PATCH', body: JSON.stringify({ approved: action.dataset.approve === 'true' }) });
       if (saved) await showReviews(row);
       return;
     }
+
+    if (action?.dataset.act === 'toggle-product-status') {
+      e.stopPropagation();
+      const nextStatus = action.dataset.nextStatus;
+      action.disabled = true;
+      const saved = await api(`/api/admin/products/${id}`, {
+        method: 'PATCH', body: JSON.stringify({ status: nextStatus })
+      });
+      action.disabled = false;
+      if (saved) {
+        const chip = $('[data-status-chip]', row);
+        chip.textContent = saved.status;
+        chip.classList.toggle('chip--ok', saved.status === 'active');
+        chip.classList.toggle('chip--bad', saved.status !== 'active');
+        action.dataset.nextStatus = saved.status === 'active' ? 'draft' : 'active';
+        action.textContent = saved.status === 'active' ? 'Deactivate' : 'Activate';
+        const editorStatus = $('[data-f="status"]', row);
+        if (editorStatus) editorStatus.value = saved.status;
+        toast(saved.status === 'active' ? 'Product activated' : 'Product deactivated');
+      }
+      return;
+    }
+
+    if (action?.dataset.act === 'delete-product') {
+      e.stopPropagation();
+      const title = $('.row__title', row)?.textContent?.trim() || 'this product';
+      if (!confirm(`Permanently delete “${title}”? It will also be removed from open carts. Completed order history will be kept. This cannot be undone.`)) return;
+      action.disabled = true;
+      const deleted = await api(`/api/admin/products/${id}`, { method: 'DELETE' });
+      if (deleted) {
+        row.remove();
+        toast('Product deleted');
+      } else action.disabled = false;
+      return;
+    }
+
+    const head = e.target.closest('.row__head');
+    if (head) { head.parentElement.classList.toggle('is-open'); return; }
 
     if (e.target.dataset.act === 'del-image') {
       if (!confirm('Remove this photo? The file is deleted from storage too.')) return;
@@ -761,8 +815,13 @@
       const get = (f) => $(`[data-f="${f}"]`, row).value;
       if ($('.detail-fields .is-busy', row)) return toast('Wait for the size chart upload.', true);
       const price = Math.round(parseFloat(get('price')) * 100);
+      const originalInput = get('compare_at_price').trim();
+      const original = originalInput === '' ? null : Math.round(Number(originalInput) * 100);
 
       if (!Number.isFinite(price) || price < 0) return toast('Price must be a positive number', true);
+      if (original !== null && (!Number.isFinite(original) || original <= price)) {
+        return toast('Original price must be higher than the sale price', true);
+      }
 
       const saved = await api(`/api/admin/products/${id}`, {
         method: 'PATCH',
@@ -771,6 +830,7 @@
           title: get('title'),
           handle: get('handle'),
           price_cents: price,
+          compare_at_cents: original,
           status: get('status'),
           audience: get('audience'),
           is_new: get('is_new') === 'true'
@@ -782,16 +842,14 @@
         status.textContent = saved.status;
         status.classList.toggle('chip--ok', saved.status === 'active');
         status.classList.toggle('chip--bad', saved.status !== 'active');
-        $('.row__meta', row).textContent = money(saved.price_cents);
+        const statusAction = $('[data-act="toggle-product-status"]', row);
+        statusAction.dataset.nextStatus = saved.status === 'active' ? 'draft' : 'active';
+        statusAction.textContent = saved.status === 'active' ? 'Deactivate' : 'Activate';
+        $('.row__meta', row).innerHTML = saved.compare_at_cents > saved.price_cents
+          ? `${money(saved.price_cents)} <s>${money(saved.compare_at_cents)}</s>`
+          : money(saved.price_cents);
         toast('Product saved');
       }
-      return;
-    }
-
-    if (e.target.dataset.act === 'archive') {
-      if (!confirm('Archive this product? It will disappear from the storefront.')) return;
-      const done = await api(`/api/admin/products/${id}`, { method: 'DELETE' });
-      if (done) { toast('Product archived'); loadProducts(); }
       return;
     }
 
@@ -879,12 +937,15 @@
   });
 
   $('#productList').addEventListener('change', async (e) => {
-    const selector = e.target.closest('[data-image-group]');
-    if (!selector) return;
-    const saved = await api(`/api/admin/images/${selector.dataset.imageGroup}`, {
-      method: 'PATCH', body: JSON.stringify({ colour_name: selector.value || null })
+    const group = e.target.closest('[data-image-group]');
+    const type = e.target.closest('[data-image-type]');
+    if (!group && !type) return;
+    const id = group?.dataset.imageGroup ?? type?.dataset.imageType;
+    const body = group ? { colour_name: group.value || null } : { image_type: type.value };
+    const saved = await api(`/api/admin/images/${id}`, {
+      method: 'PATCH', body: JSON.stringify(body)
     });
-    if (saved) toast('Photo colour updated');
+    if (saved) toast(group ? 'Photo colour updated' : 'Photo type updated');
   });
 
   /* ---- drag a photo onto another to reorder ----
@@ -953,9 +1014,10 @@
           <div class="grid2" style="margin:16px 0">
             <label>Product name <input class="input" name="title" required></label>
             <label>Price (LKR) <input class="input" name="price" type="number" min="0" step="0.01" value="4500" required></label>
+            <label>Original price (LKR) <input class="input" name="compare_at_price" type="number" min="0" step="0.01" placeholder="Optional; enter a higher price"></label>
             <label>First colour <input class="input" name="colour" value="Black" required></label>
             <label>Colour swatch <input type="color" name="hex" value="#222222"></label>
-            <label>Sizes (comma separated) <input class="input" name="sizes" value="S, M, L, XL" required></label>
+            <label>Sizes (comma separated) <input class="input" name="sizes" value="S, M, L, XL, 2XL, 3XL" required></label>
             <label>Starting stock per size <input class="input" name="qty" type="number" min="0" step="1" value="0" required></label>
           </div>
           ${detailFields()}
@@ -976,14 +1038,27 @@
     if ($('.detail-fields .is-busy', form)) return toast('Wait for the size chart upload.', true);
     const title = form.elements.title.value.trim();
     const price = Number(form.elements.price.value);
+    const originalInput = form.elements.compare_at_price.value.trim();
+    const original = originalInput === '' ? null : Number(originalInput);
     const qty = Number(form.elements.qty.value);
     const sizes = [...new Set(form.elements.sizes.value.split(',').map((s) => s.trim()).filter(Boolean))];
-    if (!title || !form.elements.colour.value.trim() || !Number.isFinite(price) || price < 0 || !Number.isInteger(qty) || qty < 0 || !sizes.length) {
+    if (original !== null && (!Number.isFinite(original) || original <= price)) {
+      return toast('Original price must be higher than the sale price', true);
+    }
+    if (!title || !form.elements.colour.value.trim() || !Number.isFinite(price) || price < 0 ||
+        !Number.isInteger(qty) || qty < 0 || !sizes.length) {
       return toast('Check the product, price, sizes, and stock values', true);
     }
     const created = await api('/api/admin/products', {
       method: 'POST',
-      body: JSON.stringify({ ...readDetails(form), title, handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), price_cents: Math.round(price * 100), status: 'draft' })
+      body: JSON.stringify({
+        ...readDetails(form),
+        title,
+        handle: title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+        price_cents: Math.round(price * 100),
+        compare_at_cents: original === null ? null : Math.round(original * 100),
+        status: 'draft'
+      })
     });
     if (!created) return;
     for (const size of sizes) {
@@ -1596,6 +1671,7 @@
     form.free_shipping_threshold.value = ((s.free_shipping_threshold_cents ?? 0) / 100).toFixed(2);
     form.flat_shipping.value = ((s.flat_shipping_cents ?? 0) / 100).toFixed(2);
     form.announcements.value = (s.announcements ?? []).join('\n');
+    form.split_colours_into_products.value = String(Boolean(s.split_colours_into_products));
 
     const links = await api('/api/admin/socials');
     if (!links) return;
@@ -1639,7 +1715,8 @@
         footer_note: f.footer_note.value.trim() || null,
         free_shipping_threshold_cents: toCents(f.free_shipping_threshold.value),
         flat_shipping_cents: toCents(f.flat_shipping.value),
-        announcements: f.announcements.value.split('\n').map((s) => s.trim()).filter(Boolean)
+        announcements: f.announcements.value.split('\n').map((s) => s.trim()).filter(Boolean),
+        split_colours_into_products: f.split_colours_into_products.value === 'true'
       })
     });
     if (saved) toast('Settings saved');

@@ -247,6 +247,15 @@
     }
     const slides = await window.ChicAPI.slides();
     if (slides?.length && heroSlider) heroSlider.replace(slides);
+    const settings = await window.ChicAPI.settings();
+    const destinations = settings?.destination_cards;
+    const grid = document.querySelector('.destination-cards');
+    if (grid && destinations?.length) grid.innerHTML = destinations.map((d) => `
+      <a class="destination-card" href="${esc(safeHref(d.href || '/shop'))}">
+        ${d.image_url ? `<img src="${esc(safeHref(d.image_url))}" alt="${esc(d.title)} — Sri Lanka" loading="lazy">` : ''}
+        <div><span>${esc(d.eyebrow || '')}</span><h3>${esc(d.title || '')}</h3>
+        <p>${esc(d.description || '')}</p><b>Discover the place <span aria-hidden="true">↗</span></b></div>
+      </a>`).join('');
   }
   hydrateFromApi();
 

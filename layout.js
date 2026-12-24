@@ -184,9 +184,10 @@ window.Chic.ready = (async function layout() {
 
     if (promos) {
       const featured = collections.filter((c) => c.kind === 'featured').slice(0, 2);
+      const destinationImages = window.Chic.settings?.destination_cards ?? [];
       promos.innerHTML = featured.map((c, i) => `
         <a class="mega__promo" href="/collections/${encodeURIComponent(c.handle)}">
-          <span class="ph ph--p${i + 1}"${c.image_url ? ` style="background-image:url('${esc(c.image_url)}')"` : ''}></span>
+          <span class="ph ph--p${i + 1}"${(c.image_url || destinationImages[i]?.image_url) ? ` style="background-image:url('${esc(c.image_url || destinationImages[i].image_url)}')"` : ''}></span>
           <em>${esc(c.title.toUpperCase())}</em>
         </a>`).join('');
     }

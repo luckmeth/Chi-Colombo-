@@ -1673,6 +1673,26 @@
     form.announcements.value = (s.announcements ?? []).join('\n');
     form.split_colours_into_products.value = String(Boolean(s.split_colours_into_products));
 
+    const destinations = s.destination_cards?.length ? s.destination_cards : [
+      {eyebrow:'THE CITY',title:'Galle Face',description:'Sea breeze, sunset, city lights.',image_url:'/assets/destinations/galle-face.jpg',href:'/shop'},
+      {eyebrow:'THE EAST COAST',title:'Arugam Bay',description:'Slow mornings. Salt in the air.',image_url:'/assets/destinations/arugam-bay.jpg',href:'/shop'},
+      {eyebrow:'THE SOUTH',title:'Galle',description:'Old streets, a new perspective.',image_url:'/assets/destinations/galle.jpg',href:'/shop'}
+    ];
+    $('#destinationSettings').innerHTML = destinations.map((d, i) => `<div class="card destination-admin" data-destination="${i}">
+      <h4>Destination ${i + 1}</h4><div class="grid2">
+        <label>Eyebrow<input class="input" data-dest="eyebrow" value="${esc(d.eyebrow || '')}"></label>
+        <label>Title<input class="input" data-dest="title" value="${esc(d.title || '')}"></label>
+        <label>Story<input class="input" data-dest="description" value="${esc(d.description || '')}"></label>
+        <label>Link<input class="input" data-dest="href" value="${esc(d.href || '/shop')}"></label>
+        <label>Image URL<input class="input" data-dest="image_url" value="${esc(d.image_url || '')}"></label>
+      </div><div class="media2__preview" data-dest-preview>${d.image_url ? `<img src="${esc(d.image_url)}" alt="">` : ''}</div>
+      ${dropzone({dz:`destination-${i}`,folder:'destinations',label:'Upload destination photo',hint:'Landscape image · JPG, PNG, WebP or AVIF'})}</div>`).join('');
+    destinations.forEach((_, i) => onDrop(`destination-${i}`, (_zone, url) => {
+      const row = $(`[data-destination="${i}"]`);
+      $('[data-dest="image_url"]', row).value = url;
+      $('[data-dest-preview]', row).innerHTML = `<img src="${esc(url)}" alt="">`;
+    }));
+
     const links = await api('/api/admin/socials');
     if (!links) return;
 
@@ -1716,7 +1736,10 @@
         free_shipping_threshold_cents: toCents(f.free_shipping_threshold.value),
         flat_shipping_cents: toCents(f.flat_shipping.value),
         announcements: f.announcements.value.split('\n').map((s) => s.trim()).filter(Boolean),
-        split_colours_into_products: f.split_colours_into_products.value === 'true'
+        split_colours_into_products: f.split_colours_into_products.value === 'true',
+        destination_cards: $$('.destination-admin').map((row) => Object.fromEntries(
+          $$('[data-dest]', row).map((input) => [input.dataset.dest, input.value.trim()])
+        ))
       })
     });
     if (saved) toast('Settings saved');

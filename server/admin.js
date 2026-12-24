@@ -336,7 +336,7 @@ const MEDIA_TYPES = new Set([
 /* Free-plan ceiling; the bucket enforces it as well. */
 const MAX_UPLOAD_BYTES = 52428800;
 
-const FOLDERS = new Set(['products', 'hero', 'posters']);
+const FOLDERS = new Set(['products', 'hero', 'posters', 'destinations']);
 
 const PUBLIC_PREFIX = `${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/`;
 
@@ -581,7 +581,7 @@ const SETTING_FIELDS = ['brand_name', 'tagline', 'contact_email', 'support_email
   'contact_phone', 'whatsapp_number', 'hotline', 'address_line1', 'address_line2',
   'city', 'country', 'google_maps_url', 'free_shipping_threshold_cents',
   'flat_shipping_cents', 'currency', 'announcements', 'footer_note',
-  'split_colours_into_products'];
+  'split_colours_into_products', 'destination_cards'];
 
 adminRouter.patch('/settings', route(async (req, res) => {
   const body = pick(req.body, SETTING_FIELDS);
@@ -589,6 +589,9 @@ adminRouter.patch('/settings', route(async (req, res) => {
 
   if (body.announcements && !Array.isArray(body.announcements)) {
     return fail(res, 400, 'announcements must be an array of strings');
+  }
+  if ('destination_cards' in body && (!Array.isArray(body.destination_cards) || body.destination_cards.length > 6 || body.destination_cards.some((c) => !c || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.image_url !== 'string'))) {
+    return fail(res, 400, 'destination_cards must be a list of destination cards');
   }
   if ('split_colours_into_products' in body && typeof body.split_colours_into_products !== 'boolean') {
     return fail(res, 400, 'split_colours_into_products must be a boolean');

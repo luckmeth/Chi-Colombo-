@@ -108,32 +108,52 @@ export function registerSeoRoutes(app, admin) {
     if (process.env.VERCEL_ENV && process.env.VERCEL_ENV !== 'production') {
       return res.type('text/plain').send('User-agent: *\nDisallow: /\n');
     }
-    return res.type('text/plain').send(`User-agent: *\nDisallow: /api/\nSitemap: ${origin(req)}/sitemap.xml\n`);
+    return res.type('text/plain').send(`User-agent: *\nDisallow: /api/\nDisallow: /admin\nSitemap: ${origin(req)}/sitemap.xml\n`);
   });
 
   app.get(['/api/seo/sitemap.xml', '/sitemap.xml'], handleRoute(async (req, res) => {
     const [products, collections, pages] = await Promise.all([
-      admin.from('products').select('handle,updated_at').eq('status', 'active').order('position'),
+      admin.from('products').select('id,handle,updated_at').eq('status', 'active').order('position'),
       admin.from('collections').select('id,handle,updated_at').eq('is_active', true).order('position'),
       admin.from('content_pages').select('slug,updated_at').eq('is_published', true).order('sort_order')
     ]);
     if (products.error || collections.error || pages.error) return res.status(500).send('Could not build sitemap');
-    const [memberships, activeProducts] = await Promise.all([
+    const [memberships, activeProducts, images] = await Promise.all([
       admin.from('collection_products').select('collection_id,product_id'),
-      admin.from('product_cards').select('id')
+      admin.from('product_cards').select('id'),
+      admin.from('product_images').select('product_id,url,image_type,alt').order('position')
     ]);
-    if (memberships.error || activeProducts.error) return res.status(500).send('Could not build sitemap');
+    if (memberships.error || activeProducts.error || images.error) return res.status(500).send('Could not build sitemap');
     const activeIds = new Set((activeProducts.data ?? []).map((row) => row.id));
     const nonempty = new Set((memberships.data ?? [])
       .filter((row) => activeIds.has(row.product_id)).map((row) => row.collection_id));
     const base = origin(req);
-    const urls = [`<url><loc>${xml(base)}/</loc></url>`, `<url><loc>${xml(base)}/shop</loc></url>`];
-    const add = (path, date) => urls.push(`<url><loc>${xml(base)}${xml(path)}</loc>${date ? `<lastmod>${xml(new Date(date).toISOString().slice(0, 10))}</lastmod>` : ''}</url>`);
-    for (const row of products.data ?? []) add(`/products/${encodeURIComponent(row.handle)}`, row.updated_at);
+    const byProduct = new Map();
+    for (const image of images.data ?? []) {
+      const label = `${image.alt ?? ''} ${image.url ?? ''}`;
+      if (image.image_type === 'size_chart' || /size[\s_-]*(chart|guide)|measurements?/i.test(label)) continue;
+      const list = byProduct.get(image.product_id) ?? [];
+      if (image.url) list.push(image.url);
+      byProduct.set(image.product_id, list);
+    }
+    const urls = [
+      `<url><loc>${xml(base)}/</loc></url>`,
+      `<url><loc>${xml(base)}/shop</loc></url>`,
+      `<url><loc>${xml(base)}/photo-credits.html</loc></url>`
+    ];
+    const add = (path, date, productImages = []) => {
+      const lastmod = date ? `<lastmod>${xml(new Date(date).toISOString().slice(0, 10))}</lastmod>` : '';
+      const imageTags = productImages.slice(0, 20).map((src) => {
+        try { return `<image:image><image:loc>${xml(new URL(src, base).href)}</image:loc></image:image>`; }
+        catch { return ''; }
+      }).join('');
+      urls.push(`<url><loc>${xml(base)}${xml(path)}</loc>${lastmod}${imageTags}</url>`);
+    };
+    for (const row of products.data ?? []) add(`/products/${encodeURIComponent(row.handle)}`, row.updated_at, byProduct.get(row.id));
     for (const row of collections.data ?? []) if (nonempty.has(row.id)) add(`/collections/${encodeURIComponent(row.handle)}`, row.updated_at);
     for (const row of pages.data ?? []) add(`/pages/${encodeURIComponent(row.slug)}`, row.updated_at);
     res.set('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
-    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>`);
+    res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.join('\n')}\n</urlset>`);
   }));
 
   app.get(['/api/seo/products/:handle', '/products/:handle'], handleRoute(async (req, res) => {
@@ -144,7 +164,9 @@ export function registerSeoRoutes(app, admin) {
     const base = origin(req);
     const path = `/products/${encodeURIComponent(p.handle)}`;
     const canonical = `${base}${path}`;
-    const images = (p.product_images ?? []).sort((a, b) => a.position - b.position);
+    const images = (p.product_images ?? [])
+      .filter((image) => image.image_type !== 'size_chart' && !/size[\s_-]*(chart|guide)|measurements?/i.test(`${image.alt ?? ''} ${image.url ?? ''}`))
+      .sort((a, b) => a.position - b.position);
     const variants = (p.product_variants ?? []).filter((v) => v.is_active);
     const prices = variants.map((v) => v.price_cents ?? p.price_cents).filter(Number.isFinite);
     const low = prices.length ? Math.min(...prices) : p.price_cents;

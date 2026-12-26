@@ -25,7 +25,9 @@ Open Graph, and structured data metadata.
 2. Google will show a DNS TXT record. Add that value with the domain's DNS
    provider, wait for it to propagate, and click **Verify** in Search Console.
    Keep the TXT record in DNS.
-3. In Search Console, open **Sitemaps** and submit `sitemap.xml`.
+3. Submit `sitemap.xml` in Search Console, or use the project command below
+   after configuring OAuth. The command checks the Google account's access to
+   the verified property before submission.
 4. Use **URL Inspection** on the home page, one T-shirt collection, and several
    product pages. Check that the canonical is the matching `www.chiccmb.com`
    address, the page is crawlable, and Google can see the product name, price,
@@ -33,6 +35,27 @@ Open Graph, and structured data metadata.
 5. Review **Pages**, **Shopping**, and **Core Web Vitals** reports as data
    arrives. Fix reported errors, then use the revalidation controls in the
    report.
+
+### Submit the sitemap from this project
+
+The script uses Google's Search Console API. It does not create or verify a
+property: Google requires site ownership to be verified first, and the OAuth
+user must have access to that property.
+
+1. Enable the **Google Search Console API** in a Google Cloud project and
+   create OAuth client credentials for a desktop app.
+2. Authorize the account that owns the Search Console property with the
+   `https://www.googleapis.com/auth/webmasters` scope and retain its refresh
+   token.
+3. Put `GSC_OAUTH_CLIENT_ID`, `GSC_OAUTH_CLIENT_SECRET`, and
+   `GSC_OAUTH_REFRESH_TOKEN` in `server/.env`. Set `GSC_PROPERTY` to
+   `sc-domain:chiccmb.com` for the domain property, or to the exact URL-prefix
+   property shown in Search Console. Keep these credentials private.
+4. Deploy the site, then run `npm run seo:submit`. The command submits
+   `https://www.chiccmb.com/sitemap.xml` and prints the result.
+
+You can also submit `sitemap.xml` once in Search Console's Sitemaps screen.
+Submission helps Google discover URLs; it does not guarantee indexing or rank.
 
 ## Keyword and product content plan
 

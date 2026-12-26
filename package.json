@@ -9,7 +9,8 @@
     "dev": "node --watch server/index.js",
     "serve": "npx --yes serve . -l 4321",
     "create-admin": "node server/create-admin.mjs",
-    "db:apply": "node supabase/apply.mjs"
+    "db:apply": "node supabase/apply.mjs",
+    "seo:submit": "node scripts/submit-search-console-sitemap.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

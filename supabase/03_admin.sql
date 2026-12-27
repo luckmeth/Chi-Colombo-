@@ -112,6 +112,7 @@ create table if not exists app_settings (
   announcements     jsonb default '[]'::jsonb,   -- marquee strings
   footer_note       text,
   destination_cards jsonb not null default '[]'::jsonb,
+  mega_menu_images  jsonb not null default '[]'::jsonb,
   split_colours_into_products boolean not null default false,
 
   updated_at        timestamptz not null default now(),
@@ -121,7 +122,8 @@ create table if not exists app_settings (
 
 alter table app_settings
   add column if not exists split_colours_into_products boolean not null default false,
-  add column if not exists destination_cards jsonb not null default '[]'::jsonb;
+  add column if not exists destination_cards jsonb not null default '[]'::jsonb,
+  add column if not exists mega_menu_images jsonb not null default '[]'::jsonb;
 
 insert into app_settings (id, contact_email, contact_phone, whatsapp_number,
                           address_line1, city, footer_note)

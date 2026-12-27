@@ -1693,6 +1693,29 @@
       $('[data-dest-preview]', row).innerHTML = `<img src="${esc(url)}" alt="">`;
     }));
 
+    const menuImages = Array.isArray(s.mega_menu_images) ? s.mega_menu_images : [];
+    const menuPromos = [
+      { title: 'Shop the latest styles', fallback: 'Latest styles collection photo' },
+      { title: 'Accessories', fallback: 'Accessories collection photo' }
+    ];
+    $('#megaMenuImageSettings').innerHTML = menuPromos.map((promo, i) => {
+      const url = typeof menuImages[i] === 'string' ? menuImages[i] : '';
+      return `<div class="card mega-menu-image-admin" data-menu-promo="${i}">
+        <h4>${promo.title}</h4>
+        <label>Photo URL<input class="input" type="url" data-menu-image value="${esc(url)}" placeholder="https://..."></label>
+        <div class="media2__preview" data-menu-image-preview>${url
+          ? `<img src="${esc(url)}" alt="${esc(promo.title)} preview">`
+          : `<p class="hint">Using the current ${promo.fallback.toLowerCase()}.</p>`}</div>
+        ${dropzone({dz:`mega-menu-${i}`,folder:'menus',label:'Upload menu photo',hint:'Landscape image · JPG, PNG, WebP, AVIF or GIF'})}
+        <button class="btn btn--slim" type="button" data-menu-image-reset>Use collection photo</button>
+      </div>`;
+    }).join('');
+    menuPromos.forEach((_, i) => onDrop(`mega-menu-${i}`, (_zone, url) => {
+      const row = $(`[data-menu-promo="${i}"]`);
+      $('[data-menu-image]', row).value = url;
+      $('[data-menu-image-preview]', row).innerHTML = `<img src="${esc(url)}" alt="Menu photo preview">`;
+    }));
+
     const links = await api('/api/admin/socials');
     if (!links) return;
 
@@ -1737,12 +1760,30 @@
         flat_shipping_cents: toCents(f.flat_shipping.value),
         announcements: f.announcements.value.split('\n').map((s) => s.trim()).filter(Boolean),
         split_colours_into_products: f.split_colours_into_products.value === 'true',
+        mega_menu_images: $$('.mega-menu-image-admin').map((row) => $('[data-menu-image]', row).value.trim()),
         destination_cards: $$('.destination-admin').map((row) => Object.fromEntries(
           $$('[data-dest]', row).map((input) => [input.dataset.dest, input.value.trim()])
         ))
       })
     });
     if (saved) toast('Settings saved');
+  });
+
+  $('#megaMenuImageSettings').addEventListener('input', (e) => {
+    if (!e.target.matches('[data-menu-image]')) return;
+    const row = e.target.closest('.mega-menu-image-admin');
+    const preview = $('[data-menu-image-preview]', row);
+    const url = e.target.value.trim();
+    preview.innerHTML = /^https:\/\//i.test(url)
+      ? `<img src="${esc(url)}" alt="Menu photo preview">`
+      : '<p class="hint">Using the current featured collection photo.</p>';
+  });
+
+  $('#megaMenuImageSettings').addEventListener('click', (e) => {
+    if (!e.target.closest('[data-menu-image-reset]')) return;
+    const row = e.target.closest('.mega-menu-image-admin');
+    $('[data-menu-image]', row).value = '';
+    $('[data-menu-image-preview]', row).innerHTML = '<p class="hint">Using the current featured collection photo.</p>';
   });
 
   $('#socialList').addEventListener('click', async (e) => {

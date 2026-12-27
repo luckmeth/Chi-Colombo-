@@ -421,6 +421,8 @@ the customer's tracking page.
 
 For an existing database run `supabase/07_product_details.sql` in Supabase SQL Editor before deployment. New installations include it in `setup_all.sql`.
 
+For the admin-managed featured menu photos, run `supabase/08_mega_menu_images.sql` in Supabase SQL Editor before saving those photos. New installations include it in `setup_all.sql`.
+
 In **Products & stock**, create or expand a product. Add a description, shipping notes and either a chart image or a table. Use one row per line and separate columns with tabs or pipes. Include measurements and units in the header. Save after uploading. When measurements are missing the product page lists sizes from active variants. Blank shipping notes fall back to the store policy.
 
 Open **Manage reviews** inside a product to approve pending submissions, hide published reviews or delete spam. Only approved reviews for active products are public. The storefront displays the latest 100 approved reviews and their average. Public submissions are moderated and do not verify purchase history.

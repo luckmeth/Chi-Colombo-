@@ -185,11 +185,15 @@ window.Chic.ready = (async function layout() {
     if (promos) {
       const featured = collections.filter((c) => c.kind === 'featured').slice(0, 2);
       const destinationImages = window.Chic.settings?.destination_cards ?? [];
-      promos.innerHTML = featured.map((c, i) => `
-        <a class="mega__promo" href="/collections/${encodeURIComponent(c.handle)}">
-          <span class="ph ph--p${i + 1}"${(c.image_url || destinationImages[i]?.image_url) ? ` style="background-image:url('${esc(c.image_url || destinationImages[i].image_url)}')"` : ''}></span>
+      const menuImages = window.Chic.settings?.mega_menu_images ?? [];
+      promos.innerHTML = featured.map((c, i) => {
+        const image = menuImages[i] || c.image_url || destinationImages[i]?.image_url;
+        return `<a class="mega__promo" href="/collections/${encodeURIComponent(c.handle)}">
+          <span class="ph ph--p${i + 1}"></span>
+          ${image ? `<img class="mega__promo-image" src="${esc(safeHref(image))}" alt="" aria-hidden="true" loading="lazy">` : ''}
           <em>${esc(c.title.toUpperCase())}</em>
-        </a>`).join('');
+        </a>`;
+      }).join('');
     }
   }
 

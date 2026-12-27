@@ -285,6 +285,8 @@ h1, h2, h3, h4 { margin: 0; font-weight: 900; }
 .mega__promo { position: relative; width: 400px; height: 300px; overflow: hidden; flex: none; }
 .mega__promo .ph { transition: transform .6s var(--ease-out); }
 .mega__promo:hover .ph { transform: scale(1.06); }
+.mega__promo-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--ease-out); }
+.mega__promo:hover .mega__promo-image { transform: scale(1.06); }
 
 .mega__promo em {
   position: absolute; left: 20px; bottom: 18px; z-index: 2;

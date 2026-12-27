@@ -1,6 +1,7 @@
 -- =========================================================
 -- Chic Colombo — complete setup, generated from:
 --   01_schema.sql  02_seed.sql  03_admin.sql  04_storage.sql  05_content.sql  06_payments.sql
+--   07_product_details.sql  08_mega_menu_images.sql
 --
 -- Paste this whole file into Supabase -> SQL Editor and Run.
 -- Safe to re-run: every insert is guarded.
@@ -853,6 +854,7 @@ create table if not exists app_settings (
   announcements     jsonb default '[]'::jsonb,   -- marquee strings
   footer_note       text,
   destination_cards jsonb not null default '[]'::jsonb,
+  mega_menu_images  jsonb not null default '[]'::jsonb,
   split_colours_into_products boolean not null default false,
 
   updated_at        timestamptz not null default now(),
@@ -862,7 +864,8 @@ create table if not exists app_settings (
 
 alter table app_settings
   add column if not exists split_colours_into_products boolean not null default false,
-  add column if not exists destination_cards jsonb not null default '[]'::jsonb;
+  add column if not exists destination_cards jsonb not null default '[]'::jsonb,
+  add column if not exists mega_menu_images jsonb not null default '[]'::jsonb;
 
 insert into app_settings (id, contact_email, contact_phone, whatsapp_number,
                           address_line1, city, footer_note)
@@ -1606,3 +1609,10 @@ alter table public.product_reviews enable row level security;
 revoke all on public.product_reviews from anon, authenticated;
 grant select, insert, update, delete on public.product_reviews to service_role;
 commit;
+
+-- ============================================================
+-- SOURCE: 08_mega_menu_images.sql
+-- ============================================================
+-- Existing installations can run this small migration on its own.
+alter table public.app_settings
+  add column if not exists mega_menu_images jsonb not null default '[]'::jsonb;

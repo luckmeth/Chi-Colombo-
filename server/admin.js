@@ -336,7 +336,7 @@ const MEDIA_TYPES = new Set([
 /* Free-plan ceiling; the bucket enforces it as well. */
 const MAX_UPLOAD_BYTES = 52428800;
 
-const FOLDERS = new Set(['products', 'hero', 'posters', 'destinations']);
+const FOLDERS = new Set(['products', 'hero', 'posters', 'destinations', 'menus']);
 
 const PUBLIC_PREFIX = `${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/`;
 
@@ -581,7 +581,7 @@ const SETTING_FIELDS = ['brand_name', 'tagline', 'contact_email', 'support_email
   'contact_phone', 'whatsapp_number', 'hotline', 'address_line1', 'address_line2',
   'city', 'country', 'google_maps_url', 'free_shipping_threshold_cents',
   'flat_shipping_cents', 'currency', 'announcements', 'footer_note',
-  'split_colours_into_products', 'destination_cards'];
+  'split_colours_into_products', 'destination_cards', 'mega_menu_images'];
 
 adminRouter.patch('/settings', route(async (req, res) => {
   const body = pick(req.body, SETTING_FIELDS);
@@ -593,6 +593,13 @@ adminRouter.patch('/settings', route(async (req, res) => {
   if ('destination_cards' in body && (!Array.isArray(body.destination_cards) || body.destination_cards.length > 6 || body.destination_cards.some((c) => !c || typeof c !== 'object' || typeof c.title !== 'string' || typeof c.image_url !== 'string'))) {
     return fail(res, 400, 'destination_cards must be a list of destination cards');
   }
+  if ('mega_menu_images' in body && (!Array.isArray(body.mega_menu_images) || body.mega_menu_images.length !== 2 || body.mega_menu_images.some((url) => {
+    if (typeof url !== 'string' || url.length > 2048) return true;
+    if (!url) return false;
+    try { return new URL(url).protocol !== 'https:'; } catch { return true; }
+  }))) {
+    return fail(res, 400, 'mega_menu_images must contain two HTTPS image URLs or empty strings');
+  }
   if ('split_colours_into_products' in body && typeof body.split_colours_into_products !== 'boolean') {
     return fail(res, 400, 'split_colours_into_products must be a boolean');
   }
@@ -600,6 +607,9 @@ adminRouter.patch('/settings', route(async (req, res) => {
   const { data, error } = await admin
     .from('app_settings').update(body).eq('id', 'global').select().single();
 
+  if (error?.code === 'PGRST204' && error.message?.includes('mega_menu_images')) {
+    return fail(res, 503, 'Apply supabase/08_mega_menu_images.sql before saving featured menu photos.');
+  }
   if (error) return fail(res, 500, 'Could not save settings', error.message);
   res.json(data);
 }));

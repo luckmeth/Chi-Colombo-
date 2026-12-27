@@ -68,7 +68,7 @@ window.Chic.ready = (async function layout() {
 
   const NOTICES = [
     'FREE ISLANDWIDE DELIVERY OVER LKR 10,000',
-    'CUT &amp; SEWN IN COLOMBO',
+    'Best Quality In SL',
     'NEW — THE LEOPARD CAPSULE',
     'WORLDWIDE SHIPPING'
   ];

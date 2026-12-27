@@ -22,20 +22,20 @@
       kind: 'image',
       media_url: '/assets/hero-veranda.png',
       focal_point: 'center 42%',
-      eyebrow: 'PREMIUM APPAREL · MADE IN SRI LANKA',
-      title: 'T-Shirts for Island Days',
-      subtitle: 'Island-made cotton tees with current LKR prices and islandwide delivery.',
-      cta_label: 'SHOP MENS', cta_href: '/shop?audience=mens',
-      cta2_label: 'SHOP WOMENS', cta2_href: '/shop?audience=womens'
+      eyebrow: 'CHIC COLOMBO · MADE FOR THE ISLAND',
+      title: 'T-shirts for island days.',
+      subtitle: 'Easy pieces, made in Colombo. Find your next everyday favourite with clear LKR prices and delivery across Sri Lanka.',
+      cta_label: 'SHOP T-SHIRTS', cta_href: '/collections/tshirts',
+      cta2_label: 'EXPLORE THE COLLECTION', cta2_href: '/shop'
     },
     {
-      kind: 'video',
-      media_url: '/assets/brand-film.mp4',
-      poster_url: '/assets/video-poster.jpg',
-      eyebrow: 'THE FILM',
-      title: 'An Evening in the Dry Zone',
-      subtitle: 'Shot on a veranda above the paddy fields.',
-      cta_label: 'SHOP THE LOOK', cta_href: '/shop'
+      kind: 'image',
+      media_url: '/assets/video-poster.jpg',
+      focal_point: 'center center',
+      eyebrow: 'FROM COLOMBO TO EVERYWHERE',
+      title: 'Good days start with what you wear.',
+      subtitle: 'Thoughtful everyday pieces, made for the way you move.',
+      cta_label: 'EXPLORE ALL PIECES', cta_href: '/shop'
     }
   ];
 

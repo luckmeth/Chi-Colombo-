@@ -1077,24 +1077,44 @@ insert into hero_slides (kind, media_url, poster_url, eyebrow, title, subtitle,
                          cta_label, cta_href, cta2_label, cta2_href, sort_order)
 select * from (values
   ('image'::slide_kind, 'assets/hero-veranda.png', null::text,
-   'T-SHIRTS · MADE IN COLOMBO', 'T-Shirts for Island Days',
-   'Island-made cotton tees with current LKR prices and islandwide delivery.',
-   'SHOP MENS', '/shop?audience=mens', 'SHOP WOMENS', '/shop?audience=womens', 0),
-  ('video'::slide_kind, 'assets/brand-film.mp4', 'assets/video-poster.jpg',
-   'THE FILM', 'An Evening in the Dry Zone',
-   'Shot on a veranda above the paddy fields.',
-   'SHOP THE LOOK', '/collections/latest', null, null, 1)
+   'CHIC COLOMBO / MADE FOR THE ISLAND', 'T-shirts for island days.',
+   'Easy pieces, made in Colombo. Find your next everyday favourite with clear LKR prices and delivery across Sri Lanka.',
+   'SHOP T-SHIRTS', '/collections/tshirts', 'EXPLORE THE COLLECTION', '/shop', 0),
+  ('image'::slide_kind, 'assets/video-poster.jpg', null::text,
+   'FROM COLOMBO TO EVERYWHERE', 'Good days start with what you wear.',
+   'Thoughtful everyday pieces, made for the way you move.',
+   'EXPLORE ALL PIECES', '/shop', null, null, 1)
 ) as v(kind, media_url, poster_url, eyebrow, title, subtitle,
        cta_label, cta_href, cta2_label, cta2_href, sort_order)
 where not exists (select 1 from hero_slides);
 
 -- Refresh only the untouched original homepage slide on an existing store.
 update hero_slides
-set eyebrow = 'T-SHIRTS · MADE IN COLOMBO',
-    title = 'T-Shirts for Island Days',
-    subtitle = 'Island-made cotton tees with current LKR prices and islandwide delivery.'
-where title = 'Island State of Mind'
+set eyebrow = 'CHIC COLOMBO / MADE FOR THE ISLAND',
+    title = 'T-shirts for island days.',
+    subtitle = 'Easy pieces, made in Colombo. Find your next everyday favourite with clear LKR prices and delivery across Sri Lanka.',
+    cta_label = 'SHOP T-SHIRTS',
+    cta_href = '/collections/tshirts',
+    cta2_label = 'EXPLORE THE COLLECTION',
+    cta2_href = '/shop'
+where title in ('Island State of Mind', 'T-Shirts for Island Days')
   and media_url in ('assets/hero-veranda.png', '/assets/hero-veranda.png');
+
+-- Keep the brand film in its dedicated editorial section instead of repeating
+-- the same video in the hero carousel.
+update hero_slides
+set kind = 'image',
+    media_url = 'assets/video-poster.jpg',
+    poster_url = null,
+    eyebrow = 'FROM COLOMBO TO EVERYWHERE',
+    title = 'Good days start with what you wear.',
+    subtitle = 'Thoughtful everyday pieces, made for the way you move.',
+    cta_label = 'EXPLORE ALL PIECES',
+    cta_href = '/shop',
+    cta2_label = null,
+    cta2_href = null
+where title = 'An Evening in the Dry Zone'
+  and media_url in ('assets/brand-film.mp4', '/assets/brand-film.mp4');
 
 
 -- ============================================================

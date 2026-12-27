@@ -45,6 +45,7 @@
       const found = (all ?? []).find((c) => c.handle === handle);
       const title = handle === 'm-tshirts' ? "Men's T-shirts"
         : handle === 'w-tshirts' ? "Women's T-shirts"
+          : handle === 'tshirts' ? 'T-shirts in Sri Lanka'
           : found?.title ?? handle;
 
       return {
@@ -88,7 +89,9 @@
   (async function init() {
     const view = await resolveView();
 
-    document.title = `${view.heading}${view.heading.toLowerCase().includes('t-shirts') ? ' in Sri Lanka' : ''} | Chic Colombo`;
+    const titleHeading = /t-?shirts?/i.test(view.heading) && !/in\s+sri\s+lanka/i.test(view.heading)
+      ? `${view.heading} in Sri Lanka` : view.heading;
+    document.title = `${titleHeading} | Chic Colombo`;
     title.textContent = view.heading;
     crumb.textContent = view.crumb;
 

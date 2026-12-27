@@ -63,7 +63,9 @@ function card(row) {
 async function listingHtml(req, res, { heading, path, rows, description, robots = 'index,follow', collection }) {
   const base = origin(req);
   const canonical = `${base}${path}`;
-  const title = `${heading}${heading.toLowerCase().includes('t-shirts') ? ' in Sri Lanka' : ''} | Chic Colombo`;
+  const titleHeading = /t-?shirts?/i.test(heading) && !/in\s+sri\s+lanka/i.test(heading)
+    ? `${heading} in Sri Lanka` : heading;
+  const title = `${titleHeading} | Chic Colombo`;
   const schema = [
     {
       '@context': 'https://schema.org', '@type': 'CollectionPage',
@@ -220,18 +222,27 @@ export function registerSeoRoutes(app, admin) {
       const order = new Map(members.map((m, i) => [m.product_id, i]));
       rows = result.data.sort((a, b) => order.get(a.id) - order.get(b.id));
     }
-    const shirtCategory = collection.handle === 'm-tshirts' || collection.handle === 'w-tshirts';
+    const shirtCategory = ['m-tshirts', 'w-tshirts', 'tshirts'].includes(collection.handle);
     const heading = collection.handle === 'm-tshirts' ? "Men's T-shirts"
-      : collection.handle === 'w-tshirts' ? "Women's T-shirts" : collection.title;
-    const description = shirtCategory
-      ? `Shop ${heading.toLowerCase()} in Sri Lanka from Chic Colombo. Browse available styles, compare LKR prices, and get islandwide delivery.`
+      : collection.handle === 'w-tshirts' ? "Women's T-shirts"
+        : collection.handle === 'tshirts' ? 'T-shirts in Sri Lanka' : collection.title;
+    const shirtPrices = collection.handle === 'tshirts'
+      ? rows.map((row) => Number(row.price_cents)).filter(Number.isFinite) : [];
+    const priceRange = shirtPrices.length
+      ? ` Current prices: LKR ${(Math.min(...shirtPrices) / 100).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}–${(Math.max(...shirtPrices) / 100).toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`
+      : '';
+    const description = collection.handle === 'tshirts'
+      ? `Shop T-shirts in Sri Lanka at Chic Colombo.${priceRange} Check sizes and colours, with islandwide delivery.`
+      : shirtCategory
+        ? `Shop ${heading.toLowerCase()} from Chic Colombo. Browse island-made tees, compare current LKR prices, check sizes, and get islandwide delivery.`
       : plain(collection.description)
         || `Shop ${collection.title} at Chic Colombo. Explore island-made clothing from Sri Lanka, with LKR prices and islandwide delivery.`;
     res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=900');
     await listingHtml(req, res, {
       heading,
       path: `/collections/${encodeURIComponent(collection.handle)}`,
-      rows, description, robots: rows.length ? 'index,follow' : 'noindex,follow', collection
+      rows, description, robots: rows.length ? 'index,follow' : 'noindex,follow',
+      collection: collection.handle === 'tshirts' ? { ...collection, description } : collection
     });
   }));
 
@@ -241,10 +252,10 @@ export function registerSeoRoutes(app, admin) {
     if (audience) query = query.in('audience', [audience, 'unisex']);
     const { data: rows, error } = await query;
     if (error) return res.status(500).send('Could not load shop');
-    const heading = audience === 'mens' ? "Men's clothing" : audience === 'womens' ? "Women's clothing" : 'Shop island-made clothing';
+    const heading = audience === 'mens' ? "Men's clothing" : audience === 'womens' ? "Women's clothing" : 'Shop island-made T-shirts & clothing';
     const description = audience
       ? `Shop ${audience === 'mens' ? "men's" : "women's"} clothing in Sri Lanka from Chic Colombo. Browse island-made tees and everyday apparel with prices in LKR.`
-      : 'Shop island-made T-shirts, tops and apparel from Chic Colombo, Sri Lanka. Browse clothing for men and women with prices in LKR and islandwide delivery.';
+      : 'Shop T-shirts in Sri Lanka at Chic Colombo. Browse island-made tees and clothing, compare current LKR prices, and order online with islandwide delivery.';
     await listingHtml(req, res, {
       heading, path: audience ? `/shop?audience=${audience}` : '/shop', rows, description,
       robots: audience ? 'noindex,follow' : 'index,follow'

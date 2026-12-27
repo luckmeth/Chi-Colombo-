@@ -23,8 +23,8 @@
       media_url: '/assets/hero-veranda.png',
       focal_point: 'center 42%',
       eyebrow: 'PREMIUM APPAREL · MADE IN SRI LANKA',
-      title: 'Island State of Mind',
-      subtitle: 'Made on the island, worn everywhere. Breathable cotton and linen built for the heat.',
+      title: 'T-Shirts for Island Days',
+      subtitle: 'Island-made cotton tees with current LKR prices and islandwide delivery.',
       cta_label: 'SHOP MENS', cta_href: '/shop?audience=mens',
       cta2_label: 'SHOP WOMENS', cta2_href: '/shop?audience=womens'
     },
@@ -81,7 +81,7 @@
           <div class="wrap hero__wrap">
             <div class="hero__content">
               ${s.eyebrow ? `<p class="hero__eyebrow">${esc(s.eyebrow)}</p>` : ''}
-              ${s.title ? `<h1 class="hero__title">${esc(s.title)}</h1>` : ''}
+              ${s.title ? `<${i === 0 ? 'h1' : 'h2'} class="hero__title">${esc(s.title)}</${i === 0 ? 'h1' : 'h2'}>` : ''}
               ${s.subtitle ? `<p class="hero__sub">${esc(s.subtitle)}</p>` : ''}
               ${ctas ? `<div class="hero__cta">${ctas}</div>` : ''}
             </div>

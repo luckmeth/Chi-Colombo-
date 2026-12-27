@@ -16,14 +16,15 @@ insert into collections (handle, title, kind, audience, position) values
   ('w-linen-sets',      'Linen Sets',             'category',    'womens',  0),
   ('w-trousers',        'Trousers',               'category',    'womens',  1),
   ('w-crop-tops',       'Crop Tops',              'category',    'womens',  2),
-  ('w-tshirts',         'Tshirts',                'category',    'womens',  3),
+  ('w-tshirts',         'Women''s T-Shirts',      'category',    'womens',  3),
   ('w-sarongs',         'Sarongs',                'category',    'womens',  4),
 
-  ('m-tshirts',         'Tshirts',                'category',    'mens',    0),
+  ('m-tshirts',         'Men''s T-Shirts',        'category',    'mens',    0),
   ('m-trousers',        'Trousers',               'category',    'mens',    1),
   ('m-linen-shirts',    'Linen Shirts',           'category',    'mens',    2),
   ('m-shorts',          'Shorts',                 'category',    'mens',    3),
   ('m-polos',           'Polos',                  'category',    'mens',    4),
+  ('tshirts',           'T-Shirts',               'category',    'unisex',  5),
 
   ('d-galle-face',      'Galle Face',             'destination', 'unisex',  0),
   ('d-cinnamon-gardens','Cinnamon Gardens',       'destination', 'unisex',  1),
@@ -32,6 +33,11 @@ insert into collections (handle, title, kind, audience, position) values
   ('d-mirissa',         'Mirissa',                'destination', 'unisex',  4),
   ('d-ella',            'Ella',                   'destination', 'unisex',  5)
 on conflict (handle) do nothing;
+
+update collections set title = 'Men''s T-Shirts'
+where handle = 'm-tshirts' and title = 'Tshirts';
+update collections set title = 'Women''s T-Shirts'
+where handle = 'w-tshirts' and title = 'Tshirts';
 
 -- ---------------------------------------------------------
 -- Products  (price_cents = LKR x 100)
@@ -142,6 +148,31 @@ select c.id, p.id, 0
 from collections c
 join products p on p.handle in ('pettah-panel-tank', 'batik-tote')
 where c.handle = 'batik-edit'
+on conflict do nothing;
+
+-- T-shirt landing pages: keep the generic, men's and women's collections
+-- populated with real tee products so their search landing pages are useful.
+insert into collection_products (collection_id, product_id, position)
+select c.id, p.id, row_number() over (order by p.position, p.handle) - 1
+from collections c
+join products p on p.title ~* '(^|[^a-z])(t-?shirts?|tees?)([^a-z]|$)'
+where c.handle = 'tshirts'
+on conflict do nothing;
+
+insert into collection_products (collection_id, product_id, position)
+select c.id, p.id, row_number() over (order by p.position, p.handle) - 1
+from collections c
+join products p on p.audience in ('mens', 'unisex')
+  and p.title ~* '(^|[^a-z])(t-?shirts?|tees?)([^a-z]|$)'
+where c.handle = 'm-tshirts'
+on conflict do nothing;
+
+insert into collection_products (collection_id, product_id, position)
+select c.id, p.id, row_number() over (order by p.position, p.handle) - 1
+from collections c
+join products p on p.audience in ('womens', 'unisex')
+  and p.title ~* '(^|[^a-z])(t-?shirts?|tees?)([^a-z]|$)'
+where c.handle = 'w-tshirts'
 on conflict do nothing;
 
 -- ---------------------------------------------------------

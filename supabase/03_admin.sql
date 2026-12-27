@@ -333,8 +333,8 @@ insert into hero_slides (kind, media_url, poster_url, eyebrow, title, subtitle,
                          cta_label, cta_href, cta2_label, cta2_href, sort_order)
 select * from (values
   ('image'::slide_kind, 'assets/hero-veranda.png', null::text,
-   'PREMIUM APPAREL · MADE IN SRI LANKA', 'Island State of Mind',
-   'Made on the island, worn everywhere. Breathable cotton and linen built for the heat.',
+   'T-SHIRTS · MADE IN COLOMBO', 'T-Shirts for Island Days',
+   'Island-made cotton tees with current LKR prices and islandwide delivery.',
    'SHOP MENS', '/shop?audience=mens', 'SHOP WOMENS', '/shop?audience=womens', 0),
   ('video'::slide_kind, 'assets/brand-film.mp4', 'assets/video-poster.jpg',
    'THE FILM', 'An Evening in the Dry Zone',
@@ -343,3 +343,11 @@ select * from (values
 ) as v(kind, media_url, poster_url, eyebrow, title, subtitle,
        cta_label, cta_href, cta2_label, cta2_href, sort_order)
 where not exists (select 1 from hero_slides);
+
+-- Refresh only the untouched original homepage slide on an existing store.
+update hero_slides
+set eyebrow = 'T-SHIRTS · MADE IN COLOMBO',
+    title = 'T-Shirts for Island Days',
+    subtitle = 'Island-made cotton tees with current LKR prices and islandwide delivery.'
+where title = 'Island State of Mind'
+  and media_url in ('assets/hero-veranda.png', '/assets/hero-veranda.png');

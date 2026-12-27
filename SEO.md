@@ -61,7 +61,8 @@ Submission helps Google discover URLs; it does not guarantee indexing or rank.
 
 | Page | Main search intent | What to keep accurate |
 | --- | --- | --- |
-| Home | T-shirts and clothing in Sri Lanka | LKR prices, islandwide delivery, and made-in-Sri-Lanka claims |
+| Home | T-shirts in Sri Lanka; Chic Colombo / Chic CMB | Current LKR prices, islandwide delivery, and made-in-Sri-Lanka claims |
+| `/collections/tshirts` | T-shirt prices in Sri Lanka; shop T-shirts in Sri Lanka | Live tee products, current prices, sizes and colours |
 | `/collections/m-tshirts` | Men's T-shirts in Sri Lanka | Actual men's/unisex styles, available sizes, fabrics, and current prices |
 | `/collections/w-tshirts` | Women's T-shirts in Sri Lanka | Actual women's/unisex styles, available sizes, fabrics, and current prices |
 | Product pages | Product name + T-shirt type, material, fit, or design | Product-specific copy and live product price/stock |
